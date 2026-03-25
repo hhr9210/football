@@ -1,0 +1,13 @@
+Clustering Comparison Scores
+==================================================
+
+Method : Metrics
+K      : 4
+Silhouette: 0.2108
+
+Method : GAT Embeddings
+K      : 4
+Silhouette: 0.3385
+ARI    : 0.2362
+NMI    : 0.2668
+

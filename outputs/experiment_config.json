@@ -1,0 +1,21 @@
+{
+  "data": ".",
+  "mode": "fixed",
+  "k": 4,
+  "k_range": [
+    2,
+    8
+  ],
+  "hidden": 64,
+  "epochs": 200,
+  "lr": 0.001,
+  "dropout": 0.3,
+  "heads": 4,
+  "batch_size": 32,
+  "out_dir": "outputs",
+  "device": null,
+  "seed": 42,
+  "no_gnn": false,
+  "timestamp": "2026-03-19T15:04:08",
+  "device_resolved": "cpu"
+}
