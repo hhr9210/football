@@ -429,31 +429,62 @@ def plot_cluster_profiles(
     save_path: str | None = None,
 ) -> None:
     """
-    Radar / bar chart of cluster feature profiles.
+    Dual-panel cluster feature profile: z-score bar chart + heatmap.
+
+    Z-score normalization (per column) ensures all metrics are on the same
+    scale, making cross-cluster differences visible regardless of raw units.
 
     Parameters
     ----------
     profile_df : output of compute_cluster_feature_profile
     save_path  : save path or None for interactive display
     """
+    # ── z-score normalise across clusters (per metric column) ────────────
+    zscore_df = profile_df.copy().astype(float)
+    for col in zscore_df.columns:
+        mu  = zscore_df[col].mean()
+        std = zscore_df[col].std(ddof=0)
+        zscore_df[col] = (zscore_df[col] - mu) / (std + 1e-9)
+
     n_clusters = len(profile_df)
     n_metrics  = len(profile_df.columns)
-    x = np.arange(n_metrics)
-    width = 0.8 / n_clusters
+    x          = np.arange(n_metrics)
+    width      = 0.8 / n_clusters
+    cmap       = plt.get_cmap("tab10")
 
-    fig, ax = plt.subplots(figsize=(max(10, n_metrics * 1.5), 5))
-    cmap = plt.get_cmap("tab10")
+    fig, axes = plt.subplots(1, 2, figsize=(max(14, n_metrics * 2), 5))
 
-    for i, (cluster_id, row) in enumerate(profile_df.iterrows()):
+    # ── Left panel: z-score bar chart ─────────────────────────────────────
+    ax = axes[0]
+    for i, (cluster_id, row) in enumerate(zscore_df.iterrows()):
         offset = (i - n_clusters / 2 + 0.5) * width
-        ax.bar(x + offset, row.values, width, label=f"Cluster {cluster_id}",
-               color=cmap(i), alpha=0.85)
-
+        ax.bar(x + offset, row.values, width,
+               label=f"Cluster {cluster_id}", color=cmap(i), alpha=0.85)
+    ax.axhline(0, color="black", linewidth=0.8, linestyle="--")
     ax.set_xticks(x)
-    ax.set_xticklabels(profile_df.columns.tolist(), rotation=25, ha="right")
-    ax.set_ylabel("Mean value")
-    ax.set_title(title)
-    ax.legend()
+    ax.set_xticklabels(profile_df.columns.tolist(), rotation=30, ha="right")
+    ax.set_ylabel("Z-score (relative to cluster mean)")
+    ax.set_title(f"{title}\n(z-score normalised)")
+    ax.legend(fontsize=8)
+
+    # ── Right panel: heatmap ──────────────────────────────────────────────
+    ax2 = axes[1]
+    import matplotlib.colors as mcolors
+    im = ax2.imshow(zscore_df.values, aspect="auto", cmap="RdYlGn",
+                    vmin=-2, vmax=2)
+    ax2.set_xticks(range(n_metrics))
+    ax2.set_xticklabels(profile_df.columns.tolist(), rotation=30, ha="right")
+    ax2.set_yticks(range(n_clusters))
+    ax2.set_yticklabels([f"Cluster {i}" for i in profile_df.index])
+    ax2.set_title("Feature heatmap\n(red = below avg, green = above avg)")
+    plt.colorbar(im, ax=ax2, label="Z-score")
+    # Annotate cells with z-score values
+    for r in range(n_clusters):
+        for c in range(n_metrics):
+            ax2.text(c, r, f"{zscore_df.values[r, c]:+.2f}",
+                     ha="center", va="center", fontsize=7,
+                     color="black")
+
     plt.tight_layout()
     _save_or_show(save_path)
     if save_path:

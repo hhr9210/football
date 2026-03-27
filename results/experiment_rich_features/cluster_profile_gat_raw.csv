@@ -1,0 +1,5 @@
+,density,degree_centralization,avg_clustering,avg_pass_weight,weighted_degree_entropy,pass_flow_centralization
+Cluster 0,0.1503,0.3,0.2362,1.1064,2.8828,0.1554
+Cluster 1,0.1475,0.3701,0.0399,1.1309,2.807,0.1904
+Cluster 2,0.1215,0.2143,0.0061,1.0803,2.8312,0.156
+Cluster 3,0.2053,0.4125,0.377,1.1314,2.6982,0.1752

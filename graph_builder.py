@@ -69,13 +69,17 @@ def build_pyg_data(passes_df, label: int = -1) -> Data:
     """
     Convert a pass event DataFrame into a PyTorch Geometric Data object.
 
-    Node features (5 per node)
+    Node features (9 per node)
     --------------------------
     0  in-degree  (raw count of passes received)
     1  out-degree (raw count of passes made)
     2  weighted in-degree  (sum of incoming edge weights)
     3  weighted out-degree (sum of outgoing edge weights)
     4  local clustering coefficient (undirected approximation)
+    5  betweenness centrality (normalised, weighted)
+    6  PageRank score (weighted)
+    7  closeness centrality
+    8  in/out degree ratio  (weighted in-deg / (weighted out-deg + 1e-6))
 
     Parameters
     ----------
@@ -87,7 +91,7 @@ def build_pyg_data(passes_df, label: int = -1) -> Data:
     Returns
     -------
     torch_geometric.data.Data
-        .x          : FloatTensor [num_nodes, 5]
+        .x          : FloatTensor [num_nodes, 9]
         .edge_index : LongTensor  [2, num_edges]
         .edge_attr  : FloatTensor [num_edges, 1]  (normalised pass count)
         .y          : LongTensor  [1]
@@ -97,7 +101,7 @@ def build_pyg_data(passes_df, label: int = -1) -> Data:
     if len(G.nodes) == 0:
         # Degenerate case: return an empty placeholder
         return Data(
-            x=torch.zeros((1, 5), dtype=torch.float),
+            x=torch.zeros((1, 9), dtype=torch.float),
             edge_index=torch.zeros((2, 0), dtype=torch.long),
             edge_attr=torch.zeros((0, 1), dtype=torch.float),
             y=torch.tensor([label], dtype=torch.long),
@@ -117,6 +121,11 @@ def build_pyg_data(passes_df, label: int = -1) -> Data:
     G_undirected = G.to_undirected()
     clust = nx.clustering(G_undirected)
 
+    # Structural centrality features (capture implicit player roles)
+    betweenness = nx.betweenness_centrality(G, normalized=True, weight="weight")
+    pagerank    = nx.pagerank(G, weight="weight")
+    closeness   = nx.closeness_centrality(G)
+
     x = np.array(
         [
             [
@@ -125,6 +134,10 @@ def build_pyg_data(passes_df, label: int = -1) -> Data:
                 float(w_in_deg.get(n, 0)),
                 float(w_out_deg.get(n, 0)),
                 float(clust.get(n, 0.0)),
+                float(betweenness.get(n, 0.0)),
+                float(pagerank.get(n, 0.0)),
+                float(closeness.get(n, 0.0)),
+                float(w_in_deg.get(n, 0)) / (float(w_out_deg.get(n, 0)) + 1e-6),
             ]
             for n in nodes
         ],

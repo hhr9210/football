@@ -41,7 +41,7 @@ from torch_geometric.nn import GCNConv, GATConv, global_mean_pool
 # Shared constants
 # ---------------------------------------------------------------------------
 
-NUM_NODE_FEATURES = 5   # must match graph_builder.build_pyg_data output
+NUM_NODE_FEATURES = 9   # must match graph_builder.build_pyg_data output
 
 
 # ---------------------------------------------------------------------------

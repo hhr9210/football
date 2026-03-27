@@ -31,3 +31,18 @@ torch-geometric>=2.4
 # ── Visualisation ─────────────────────────────────────────────────────────
 matplotlib>=3.7
 seaborn>=0.13
+
+
+
+
+1. 코드
+    - metrics 스타일 분류 논문 체크
+    - gnn 스타일 세분화
+    √ - gnn metrics 분석
+2. 론문
+    - 논문 methodology 완성
+    - reference 몇개 추가
+    - experiemnt 소부분 완성
+
+3. 영어 숏폼 복습
+4. 이력서 및 면접 준비
