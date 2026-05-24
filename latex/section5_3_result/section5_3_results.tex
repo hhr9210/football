@@ -1,0 +1,618 @@
+% ===========================================================================
+%  Section 5.3 — Structural Clustering Results
+%  (Complete version with all figures and tables)
+%
+%  Prerequisites in preamble:
+%    \usepackage{graphicx, booktabs, multirow, subcaption, xcolor}
+%    \usepackage[hidelinks]{hyperref}
+%
+%  Figure paths assume:
+%    All figures are located in graph/section5_3_result/
+% ===========================================================================
+
+\section{Structural Clustering Results}\label{sec:clustering-results}
+
+This section presents the results of applying unsupervised clustering to
+both the traditional metrics-based feature representations and the
+Graph Attention Network (GAT) learned embeddings.  We evaluate cluster
+quality using Silhouette Score as the primary metric, and employ Adjusted
+Rand Index (ARI) and Normalised Mutual Information (NMI) to measure the
+agreement between different clustering perspectives.  The analysis proceeds
+in five stages: (1)~fixed-$K$ comparison, (2)~dynamic-$K$ comparison,
+(3)~algorithm robustness check, (4)~cluster profile analysis, and
+(5)~sub-cluster analysis within metrics macro-clusters.
+
+% -------------------------------------------------------------------
+\subsection{Fixed-$K$ Clustering Comparison ($K{=}4$)}
+\label{sec:fixed-k}
+% -------------------------------------------------------------------
+
+To allow a fair side-by-side comparison, we first fix the number of clusters
+at $K{=}4$---a choice motivated by common tactical categorisations in football
+analysis (e.g.\ possession-based, counter-attacking, balanced build-up, and
+high-pressing styles).  K-Means is applied to three feature representations:
+(i)~the 6-dimensional standardised metrics vector, (ii)~64-dimensional GCN
+graph-level embeddings, and (iii)~64-dimensional GAT graph-level embeddings.
+Table~\ref{tab:fixed-k} summarises the results across 16{,}195 team-match
+samples.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Clustering quality at fixed $K{=}4$.  Silhouette Score measures
+           internal cluster cohesion and separation (higher is better).
+           ARI and NMI are computed against the metrics-based clustering
+           as reference.}
+  \label{tab:fixed-k}
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Method} & \textbf{Silhouette} & \textbf{ARI} & \textbf{NMI} \\
+    \midrule
+    Metrics K-Means (baseline) & 0.213 & ---   & ---   \\
+    GCN Embeddings K-Means     & 0.279 & 0.140 & 0.158 \\
+    \textbf{GAT Embeddings K-Means} & \textbf{0.343} & \textbf{0.194} & \textbf{0.247} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The GAT embedding clustering achieves a Silhouette Score of 0.343, a
+\textbf{61\% improvement} over the metrics baseline (0.213).  The GCN
+embeddings (0.279) also outperform the metrics, but the GAT further
+surpasses GCN by 23\%, likely because the attention mechanism enables the
+model to focus on the most informative passing connections—such as key
+playmaker partnerships—rather than treating all neighbours with equal
+importance.
+
+The ARI of 0.194 and NMI of 0.247 between GAT and metrics clustering
+indicate a \emph{moderate level of disagreement}: the GAT does not simply
+reproduce the metrics-based groupings.  Instead, it discovers a
+structurally different organisation of tactical styles, confirming that the
+64-dimensional learned representations encode relational information that
+the six aggregate statistics cannot capture.
+
+Figure~\ref{fig:pca-comparison} visualises the clustering results.  In the
+metrics feature space (left), the four clusters exhibit substantial overlap
+in the first two principal components.  In the GAT embedding space (right),
+clusters formed by K-Means on the embeddings show clearer separation,
+consistent with the higher Silhouette Score.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{graph/section5_3_result/fixed_metrics_pca.png}
+    \caption{Metrics features, coloured by metrics K-Means labels ($K{=}4$).}
+    \label{fig:pca-metrics}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{graph/section5_3_result/emb_gat_gnn_fixed.png}
+    \caption{GAT embeddings (PCA projection), coloured by GAT K-Means
+             labels ($K{=}4$).  Explained variance: PC1 = 96.1\%, PC2 = 2.7\%.}
+    \label{fig:pca-gat}
+  \end{subfigure}
+  \caption{PCA visualisation of clustering results at $K{=}4$.
+           The GAT embedding space produces more compact and separable
+           clusters than the metrics feature space.}
+  \label{fig:pca-comparison}
+\end{figure}
+
+To further illustrate the disagreement between the two views,
+Figure~\ref{fig:pca-gat-metrics-labels} projects the GAT embeddings but
+colours each point by its \emph{metrics-based} cluster label.  The
+extensive mixing of colours demonstrates that data points clustered together
+by metrics are scattered across multiple regions in GAT embedding space, and
+vice versa.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.55\textwidth]{graph/section5_3_result/emb_gat_metrics_fixed.png}
+  \caption{GAT embedding space (PCA) coloured by \emph{metrics-based}
+           cluster labels.  The inter-mixing of colours confirms that the
+           two representations yield substantially different groupings
+           (ARI = 0.194).}
+  \label{fig:pca-gat-metrics-labels}
+\end{figure}
+
+
+% -------------------------------------------------------------------
+\subsection{Dynamic-$K$ Clustering}
+\label{sec:dynamic-k}
+% -------------------------------------------------------------------
+
+Fixing $K{=}4$ imposes an external constraint.  To discover whether the data
+naturally organises into a different number of groups under each
+representation, we conduct a Silhouette-based sweep over $K \in [2, 8]$,
+independently selecting the optimal $K$ for metrics, GCN, and GAT embeddings.
+Table~\ref{tab:dynamic-k} reports the results.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Dynamic-$K$ clustering results.  Each method independently selects
+           the $K$ that maximises the Silhouette Score within $[2, 8]$.}
+  \label{tab:dynamic-k}
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Method} & \textbf{Optimal $K$} & \textbf{Silhouette} \\
+    \midrule
+    Metrics K-Means          & 2 & 0.297 \\
+    GCN Embeddings K-Means   & 2 & 0.324 \\
+    \textbf{GAT Embeddings K-Means} & \textbf{2} & \textbf{0.517} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+All three methods converge on $K{=}2$ as the optimal coarse-grained
+partition, suggesting that at the broadest level the dataset divides into
+two dominant tactical archetypes.  However, the GAT embeddings achieve a
+Silhouette Score of \textbf{0.517}---well above the 0.5 threshold generally
+considered indicative of good clustering structure~\cite{kaufman1990}---representing
+a \textbf{74\% improvement} over the metrics baseline (0.297).  This
+demonstrates that GAT embeddings form significantly more compact and
+well-separated cluster structures than the hand-crafted metrics.
+
+
+% -------------------------------------------------------------------
+\subsection{Algorithm Robustness Check: K-Means vs.\ Hierarchical Clustering}
+\label{sec:robustness}
+% -------------------------------------------------------------------
+
+To verify that the superiority of GAT embeddings is not an artifact of the
+K-Means algorithm, we additionally apply Agglomerative Hierarchical
+Clustering with Ward linkage~\cite{ward1963} to both feature representations.
+Table~\ref{tab:robustness} and Figure~\ref{fig:robustness-bar} summarise
+the results.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Silhouette Scores for K-Means and Hierarchical (Ward) clustering
+           at $K{=}4$, demonstrating algorithm-agnostic superiority of GAT
+           embeddings.}
+  \label{tab:robustness}
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Feature Space} & \textbf{K-Means} & \textbf{Hierarchical (Ward)} \\
+    \midrule
+    Metrics (6-dim)        & 0.211 & 0.202 \\
+    \textbf{GAT Embedding (64-dim)} & \textbf{0.345} & \textbf{0.298} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{graph/section5_3_result/comparison_bar.png}
+  \caption{Clustering robustness check.  Regardless of the algorithm used
+           (K-Means or Ward hierarchical), GAT embeddings consistently
+           outperform metrics features.}
+  \label{fig:robustness-bar}
+\end{figure}
+
+A consistent ordering emerges:
+\[
+  \text{GAT + K-Means}\ (0.345)
+  \;>\;
+  \text{GAT + Ward}\ (0.298)
+  \;>\;
+  \text{Metrics + K-Means}\ (0.211)
+  \;>\;
+  \text{Metrics + Ward}\ (0.202)
+\]
+This confirms that the GAT embedding advantage is
+\textbf{algorithm-agnostic}: the learned structural representations produce
+superior clustering regardless of the specific partitioning algorithm
+employed.
+
+Figures~\ref{fig:dendro-metrics} and \ref{fig:dendro-gat} display
+dendrograms for 300-sample random subsets.  The dendrogram in GAT embedding
+space exhibits clearer branching and larger inter-cluster distances at the
+$K{=}4$ cut, visually confirming better separability.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{graph/section5_3_result/dendro_metrics.png}
+    \caption{Metrics features.}
+    \label{fig:dendro-metrics}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{graph/section5_3_result/dendro_gat.png}
+    \caption{GAT embeddings.}
+    \label{fig:dendro-gat}
+  \end{subfigure}
+  \caption{Ward linkage dendrograms ($n{=}300$ subsample).  The dashed red
+           line indicates the approximate $K{=}4$ cut level.  The GAT
+           embedding dendrogram shows clearer hierarchical structure and
+           larger inter-cluster gaps.}
+  \label{fig:dendrograms}
+\end{figure}
+
+
+% -------------------------------------------------------------------
+\subsection{Cluster Profile Analysis}
+\label{sec:profiles}
+% -------------------------------------------------------------------
+
+To interpret \emph{what} the GAT-based clusters represent in football terms,
+we project each cluster back onto the six domain-level metrics and compute
+z-score normalised profiles.  Figure~\ref{fig:profile-comparison} presents a
+side-by-side comparison of the cluster feature profiles for metrics-based
+and GAT-based clustering.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{graph/section5_3_result/cluster_comparison_metrics_vs_gat.png}
+  \caption{Z-score normalised cluster profiles.  Left: clusters derived from
+           metrics K-Means.  Right: clusters derived from GAT embeddings
+           K-Means, projected onto the same six metrics.  Darker green
+           (red) indicates the cluster mean is further above (below) the
+           global average.}
+  \label{fig:profile-comparison}
+\end{figure}
+
+Table~\ref{tab:gat-profiles} details the z-score values and tactical
+interpretations for each GAT-based cluster.
+
+\begin{table}[htbp]
+  \centering
+  \caption{GAT embedding cluster profiles (z-score normalised) and tactical
+           interpretations.  Abbreviations: \textsc{den} = density,
+           \textsc{dc} = degree centralisation,
+           \textsc{ac} = avg.\ clustering coefficient,
+           \textsc{pw} = avg.\ pass weight,
+           \textsc{we} = weighted degree entropy,
+           \textsc{fc} = pass flow centralisation.}
+  \label{tab:gat-profiles}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lccccccl}
+    \toprule
+    \textbf{Cluster} & \textbf{den} & \textbf{dc} & \textbf{ac} & \textbf{pw} & \textbf{we} & \textbf{fc} & \textbf{Tactical Interpretation} \\
+    \midrule
+    C0 & $-$0.19 & $-$0.32 & +0.47  & $-$0.28 & \textbf{+1.16} & $-$0.95
+       & \emph{Balanced dispersal}: high entropy (even}\\
+       & & & & & & & \emph{participation), moderate triangles, no dominant hub} \\[4pt]
+    C1 & $-$0.28 & \textbf{+0.61} & $-$0.83 & \textbf{+0.89} & +0.03  & \textbf{+1.45}
+       & \emph{Playmaker-centric}: high centralisation,}\\
+       & & & & & & & \emph{high pass flow through a single hub player} \\[4pt]
+    C2 & \textbf{$-$1.14} & $-$1.46 & $-$1.05 & \textbf{$-$1.52} & +0.39  & $-$0.91
+       & \emph{Low-activity sparse}: all metrics below avg,}\\
+       & & & & & & & \emph{few passes, low connectivity (defensive / transition)} \\[4pt]
+    C3 & \textbf{+1.61} & +1.18  & \textbf{+1.41} & +0.91  & \textbf{$-$1.58} & +0.41
+       & \emph{High-density collective}: Tiki-taka style,}\\
+       & & & & & & & \emph{dense network, fixed channels (low entropy)} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+For comparison, Table~\ref{tab:metrics-profiles} provides the
+metrics-based cluster profiles.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Metrics K-Means cluster profiles (z-score normalised).}
+  \label{tab:metrics-profiles}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lccccccl}
+    \toprule
+    \textbf{Cluster} & \textbf{den} & \textbf{dc} & \textbf{ac} & \textbf{pw} & \textbf{we} & \textbf{fc} & \textbf{Dominant Feature} \\
+    \midrule
+    MC0 & +0.19  & $-$0.32 & \textbf{+1.19} & $-$0.34 & +0.38  & $-$0.70 & High clustering coefficient \\
+    MC1 & $-$0.56 & $-$0.12 & $-$1.09 & \textbf{+0.55} & $-$0.14 & +0.47  & High average pass weight \\
+    MC2 & $-$1.16 & $-$1.16 & $-$0.88 & $-$1.44 & \textbf{+1.26} & $-$1.16 & High weighted degree entropy \\
+    MC3 & \textbf{+1.52} & \textbf{+1.60} & +0.78  & \textbf{+1.23} & $-$1.50 & \textbf{+1.39} & High density \& centralisation \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+A notable qualitative difference is that metrics-based clusters tend to be
+characterised by a \emph{single dominant metric} (e.g.\ MC0 is primarily
+defined by high clustering coefficient; MC2 by high entropy), whereas the
+GAT-based clusters exhibit \emph{multi-dimensional composite profiles}.
+For example, GAT Cluster~0 simultaneously combines high entropy
+\emph{and} moderate clustering coefficient---a compound tactical pattern
+that metrics-based clustering does not isolate as a distinct group.  This
+suggests the GAT embeddings capture more nuanced structural signatures of
+tactical style.
+
+
+% -------------------------------------------------------------------
+\subsection{Disagreement Analysis}
+\label{sec:disagreement}
+% -------------------------------------------------------------------
+
+To quantify how differently the two approaches partition the data, we
+compute cluster-level agreement statistics between the metrics K-Means
+($K{=}4$) and the GAT K-Means ($K{=}4$) assignments:
+
+\begin{table}[htbp]
+  \centering
+  \caption{Agreement between metrics-based and GAT-based clustering
+           at $K{=}4$.}
+  \label{tab:disagreement}
+  \begin{tabular}{lc}
+    \toprule
+    \textbf{Metric} & \textbf{Value} \\
+    \midrule
+    Adjusted Rand Index (ARI)    & 0.194 \\
+    Normalised Mutual Information (NMI) & 0.247 \\
+    Disagreement rate            & ${\sim}51.1\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Approximately \textbf{51\% of all 16{,}195 samples} are assigned to
+different clusters by the two methods.  The low ARI (0.194) and NMI (0.247)
+confirm that the GAT embeddings do not simply reproduce the metrics-based
+groupings; rather, the GNN discovers a \emph{fundamentally different
+taxonomy} of tactical styles.  This discrepancy arises because the
+64-dimensional GAT embedding captures higher-order relational patterns
+(e.g.\ who passes to whom, attention-weighted interaction strengths,
+multi-hop pathway structures) that the six scalar aggregate statistics
+cannot encode.
+
+
+% -------------------------------------------------------------------
+\subsection{Sub-cluster Analysis: GAT Micro-structures within Metrics Macro-clusters}
+\label{sec:subcluster}
+% -------------------------------------------------------------------
+
+The most revealing analysis examines whether the GAT can discover
+\emph{finer-grained} tactical structures within groups that metrics-based
+clustering considers homogeneous.  For each of the four metrics
+macro-clusters (MC0--MC3), we extract the corresponding subset of GAT
+embeddings and apply a secondary K-Means clustering with $K \in [2, 5]$,
+selecting the sub-$K$ that maximises the Silhouette Score.
+
+Table~\ref{tab:subclusters} summarises the sub-cluster discovery results.
+
+\begin{table}[htbp]
+  \centering
+  \caption{GAT sub-clusters discovered within each metrics macro-cluster.
+           All macro-clusters are further split into 2 sub-clusters with
+           Silhouette Scores ranging from 0.314 to 0.519.}
+  \label{tab:subclusters}
+  \begin{tabular}{llcccccc}
+    \toprule
+    & \textbf{Metrics Cluster} & \textbf{$n$} & \textbf{Sub-$K$}
+    & \textbf{Sub-0} & \textbf{Sub-1} & \textbf{Silhouette} \\
+    \midrule
+    MC0 & High avg.\ clustering    & 3{,}964 & 2 & 2{,}067 & 1{,}897 & 0.314 \\
+    MC1 & High avg.\ pass weight   & 4{,}414 & 2 & 3{,}576 & 838     & 0.518 \\
+    MC2 & High weighted entropy    & 6{,}198 & 2 & 4{,}178 & 2{,}020 & 0.519 \\
+    MC3 & High degree centralis.   & 1{,}619 & 2 & 730     & 889     & 0.472 \\
+    \midrule
+    \multicolumn{2}{l}{\textbf{Total sub-clusters discovered}} & \multicolumn{5}{l}{\textbf{8} (from 4 macro-clusters)} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Figure~\ref{fig:subcluster-overview} provides an overview of the sub-cluster
+distribution across all four macro-clusters.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{graph/section5_3_result/subcluster_overview.png}
+  \caption{Distribution of GAT sub-clusters within each metrics
+           macro-cluster ($K{=}4$).  Metrics clustering identifies 4 coarse
+           styles; GAT resolves these into 8 finer-grained structures.}
+  \label{fig:subcluster-overview}
+\end{figure}
+
+\noindent
+Several key findings emerge from this analysis:
+
+\paragraph{Finding 1: Every metrics cluster contains meaningful sub-structure.}
+All four macro-clusters are split into two GAT sub-clusters with Silhouette
+Scores between 0.314 and 0.519, well above the threshold for meaningful
+separation.  This demonstrates that metrics-based clustering operates at a
+granularity that is too coarse to capture the full range of tactical
+variation.
+
+\paragraph{Finding 2: Topologically distinct but metrically similar.}
+The sub-clusters within each macro-cluster share similar aggregate metric
+profiles (by definition, they belong to the same metrics cluster), yet the
+GAT identifies them as structurally distinct in the embedding space.  This
+means the difference lies in \emph{how} the passing network is organised—who
+connects to whom and with what importance—not in the summary statistics.
+
+\paragraph{Finding 3: Quantitative evidence from MC3 (High-density cluster).}
+Within MC3, the two sub-clusters exhibit a striking density difference:
+\textbf{Sub-0 density = 0.167} vs.\ \textbf{Sub-1 density = 0.300}—an
+approximately 1.8$\times$ factor.  Despite both being assigned to the
+``high-density'' macro-cluster by metrics K-Means, their actual density values
+differ substantially.  The GAT embeddings capture this distinction, while the
+metrics clustering, constrained by its 6-dimensional feature space, groups
+them together.
+
+\subsubsection{MC0: High Clustering Coefficient ($n{=}3{,}964$)}
+
+Within MC0, the GAT discovers two sub-clusters (Silhouette = 0.314).
+Figure~\ref{fig:mc0-profile} shows the z-score feature profile of the two
+sub-clusters, and Figure~\ref{fig:mc0-networks} presents representative
+passing networks.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{graph/section5_3_result/mc0_subcluster_profile.png}
+  \caption{MC0 sub-cluster feature profiles (z-score).  Sub-0 is
+           characterised by lower metric values overall, while Sub-1 has
+           higher density, clustering, and pass weight but lower flow
+           centralisation.}
+  \label{fig:mc0-profile}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{graph/section5_3_result/mc0_subcluster_networks.png}
+  \caption{Representative passing networks for MC0 sub-clusters.
+           Sub-0 ($n{=}2{,}067$, density=0.122): a more dispersed structure
+           with one dominant hub.
+           Sub-1 ($n{=}1{,}897$, density=0.161): a more connected network
+           with multiple active nodes.}
+  \label{fig:mc0-networks}
+\end{figure}
+
+The Sub-0 network shows a single dominant passer (large node) who
+distributes to several peripheral players with minimal inter-peripheral
+connections, resembling a \emph{star topology with dispersal}.  Sub-1
+features a more distributed passing pattern with multiple mid-sized nodes
+and triangular connections, indicating a \emph{collaborative short-passing
+style with moderate triangulation}.
+
+\subsubsection{MC1: High Average Pass Weight ($n{=}4{,}414$)}
+
+MC1 yields the most asymmetric split: Sub-0 contains 3{,}576 samples while
+Sub-1 holds only 838 (Silhouette = 0.518).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{graph/section5_3_result/mc1_subcluster_profile.png}
+  \caption{MC1 sub-cluster feature profiles.  Despite sharing the ``high
+           pass weight'' characteristic at the macro level, the two
+           sub-clusters differ in their internal metric distributions.}
+  \label{fig:mc1-profile}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{graph/section5_3_result/mc1_subcluster_networks.png}
+  \caption{Representative passing networks for MC1 sub-clusters.
+           Sub-0 ($n{=}3{,}576$, density=0.125, deg\_c=0.405): a
+           single hub player distributes passes with minimal reciprocation.
+           Sub-1 ($n{=}838$, density=0.125, deg\_c=0.482): two prominent
+           hubs share the distribution role with more mutual connections.}
+  \label{fig:mc1-networks}
+\end{figure}
+
+Both sub-clusters exhibit the same density (0.125) but differ in their
+\emph{degree centralisation} (0.405 vs.\ 0.482) and clustering coefficient
+(0.000 vs.\ 0.167).  Sub-0 represents a \emph{classic single-playmaker
+archetype} where one player (large central node) orchestrates most passes
+through linear channels.  Sub-1 represents a \emph{dual-hub organisation}
+where two influential players share the distributing role, creating more
+reciprocal connections—a topological distinction invisible to the six
+aggregate metrics but captured by the GAT attention mechanism.
+
+\subsubsection{MC2: High Weighted Degree Entropy ($n{=}6{,}198$)}
+
+MC2 is the largest macro-cluster and achieves the highest sub-clustering
+Silhouette (0.519), indicating a strong internal partition.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{graph/section5_3_result/mc2_subcluster_profile.png}
+  \caption{MC2 sub-cluster feature profiles.  Within the ``high entropy''
+           macro-cluster, Sub-1 exhibits universally higher metric values
+           than Sub-0 while maintaining the same overall style archetype.}
+  \label{fig:mc2-profile}
+\end{figure}
+
+The two sub-clusters share the high-entropy, low-density archetype but
+represent different \emph{intensity levels}: Sub-0 ($n{=}4{,}178$) has lower
+metric values across the board, corresponding to teams with minimal passing
+activity within a dispersed structure (e.g.\ defensive or late-game contexts).
+Sub-1 ($n{=}2{,}020$) has moderately higher values, suggesting a more active
+transition-oriented dispersed style.
+
+\subsubsection{MC3: High Degree Centralisation ($n{=}1{,}619$)}
+
+MC3, the smallest macro-cluster, provides the most compelling evidence of
+GAT's discriminative power.  Figure~\ref{fig:mc3-networks} shows the
+representative networks.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{graph/section5_3_result/mc3_subcluster_profile.png}
+  \caption{MC3 sub-cluster feature profiles.  The two sub-clusters diverge
+           on density and degree centralisation: Sub-0 has high density but
+           lower centralisation; Sub-1 shows high centralisation with
+           elevated density—a compound pattern.}
+  \label{fig:mc3-profile}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{graph/section5_3_result/mc3_subcluster_networks.png}
+  \caption{Representative passing networks for MC3 sub-clusters.
+           Sub-0 ($n{=}730$, density=0.167, deg\_c=0.467): a moderately
+           connected network with two co-dominant players.
+           Sub-1 ($n{=}889$, density=0.300, deg\_c=0.750): a very dense,
+           highly centralised network with a single dominant hub.}
+  \label{fig:mc3-networks}
+\end{figure}
+
+The density difference between Sub-0 (0.167) and Sub-1 (0.300) is 
+\textbf{approximately 1.8$\times$}, and the degree centralisation rises from
+0.467 to 0.750.  Sub-0 represents a \emph{structured build-up} style with
+two co-dominant players (e.g.\ a centre-back and midfielder partnership)
+sharing the distribution role.  Sub-1 represents an \emph{intensely
+centralised} style where a single player dominates passing with extremely
+high connectivity—a pattern consistent with teams employing a deep-lying
+playmaker or regista who orchestrates virtually all build-up.  Despite both
+belonging to the ``high-density'' metrics cluster, these represent
+fundamentally different tactical organisations that the GAT's attention
+weights successfully discriminate.
+
+
+% -------------------------------------------------------------------
+\subsection{Summary of Findings}
+\label{sec:results-summary}
+% -------------------------------------------------------------------
+
+Table~\ref{tab:summary-all} consolidates all quantitative results across
+the five experimental analyses.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of all clustering experiments.}
+  \label{tab:summary-all}
+  \begin{tabular}{p{4.5cm}p{3.5cm}cc}
+    \toprule
+    \textbf{Experiment} & \textbf{Comparison} & \textbf{Metrics} & \textbf{GAT} \\
+    \midrule
+    Fixed-$K$ ($K{=}4$)      & Silhouette        & 0.213 & \textbf{0.343} \\
+    Dynamic-$K$              & Silhouette        & 0.297 & \textbf{0.517} \\
+    Hierarchical (Ward $K{=}4$) & Silhouette     & 0.202 & \textbf{0.298} \\
+    Agreement (ARI)          & vs.\ Metrics      & ---   & 0.194 \\
+    Agreement (NMI)          & vs.\ Metrics      & ---   & 0.247 \\
+    Sub-cluster (MC0)        & Silhouette        & ---   & 0.314 \\
+    Sub-cluster (MC1)        & Silhouette        & ---   & 0.518 \\
+    Sub-cluster (MC2)        & Silhouette        & ---   & 0.519 \\
+    Sub-cluster (MC3)        & Silhouette        & ---   & 0.472 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The principal conclusions are:
+
+\begin{enumerate}
+  \item \textbf{GAT embeddings consistently outperform metrics features for
+        tactical style clustering.}  Across fixed-$K$ (+61\%), dynamic-$K$
+        (+74\%), and hierarchical clustering (+48\%), the GAT-learned
+        representations yield higher Silhouette Scores.
+
+  \item \textbf{The advantage is algorithm-agnostic.}  Both K-Means and Ward
+        hierarchical clustering confirm the superiority of GAT embeddings
+        over metrics features.
+
+  \item \textbf{GAT captures relational information invisible to aggregate
+        metrics.}  The low ARI (0.194) and 51\% disagreement rate show that
+        GAT discovers fundamentally different tactical groupings.
+
+  \item \textbf{GAT resolves finer-grained sub-structures within
+        metrics clusters.}  All four metrics macro-clusters are further
+        partitioned into meaningful sub-clusters (Silhouette 0.31--0.52),
+        with the passing network visualisations revealing topologically
+        distinct patterns (e.g.\ single- vs.\ dual-hub organisation,
+        1.8$\times$ density difference within the same ``high-density''
+        macro-cluster).
+
+  \item \textbf{The total taxonomy is expanded from 4 coarse styles to 8
+        fine-grained structures}, providing sports analysts with a richer
+        framework for characterising team tactics.
+\end{enumerate}

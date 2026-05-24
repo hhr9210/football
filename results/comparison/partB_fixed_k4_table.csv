@@ -1,0 +1,6 @@
+method,space,K,silhouette,chi,dbi
+KMeans,6-dim metrics,4,0.213,4375.2,1.5075
+Agglomerative_ward,6-dim metrics,4,0.2064,3610.9,1.603
+Agglomerative_complete,6-dim metrics,4,0.1098,1214.6,1.593
+Agglomerative_average,6-dim metrics,4,0.6116,208.2,0.7927
+GAT-GAE,32-dim GAT,4,0.2995,8444.9,1.0924

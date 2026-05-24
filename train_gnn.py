@@ -109,7 +109,7 @@ DEFAULT_CFG = {
     "weight_decay":  1e-4,
     "batch_size":    32,
     "patience":      20,       # early stopping patience
-    "device":        "cpu",
+    "device":        "cuda" if __import__("torch").cuda.is_available() else "cpu",
 }
 
 
@@ -305,3 +305,216 @@ def extract_graph_embeddings(
             all_embeddings.append(emb.cpu().numpy())
 
     return np.vstack(all_embeddings)           # (n_graphs, hidden_dim)
+
+
+# ---------------------------------------------------------------------------
+# Unsupervised GAE training
+# ---------------------------------------------------------------------------
+
+def _get_edge_attr_from_data(data):
+    """Extract edge_attr as (E, 1) float tensor, or None."""
+    ea = getattr(data, "edge_attr", None)
+    if ea is None:
+        return None
+    if ea.dim() == 1:
+        ea = ea.float().unsqueeze(1)
+    return ea.float()
+
+
+def _per_graph_recon_loss(gae, z, batch_vec, edge_index):
+    """
+    Compute GAE reconstruction loss correctly for a PyG batch.
+
+    Standard gae.recon_loss(z, edge_index) uses negative_sampling() on
+    the full batch node set, so 99%+ of negatives are cross-graph pairs
+    (trivially easy, irrelevant to within-graph structure).
+
+    This helper uses PyG's batched_negative_sampling() which respects
+    graph boundaries — negatives are only sampled within each graph.
+    Fully vectorized, no Python loop over graphs.
+    """
+    from torch_geometric.utils import batched_negative_sampling
+
+    neg_edge_index = batched_negative_sampling(
+        edge_index,
+        batch=batch_vec,
+        num_neg_samples=edge_index.size(1),
+    )
+
+    pos_pred = gae.decoder(z, edge_index, sigmoid=True)
+    neg_pred = gae.decoder(z, neg_edge_index, sigmoid=True)
+
+    pos_loss = -torch.log(pos_pred + 1e-15).mean()
+    neg_loss = -torch.log(1 - neg_pred + 1e-15).mean()
+
+    return pos_loss + neg_loss
+
+
+def train_gae(
+    encoder: torch.nn.Module,
+    dataset: list,
+    cfg: dict | None = None,
+) -> tuple:
+    """
+    Train a Graph AutoEncoder (completely unsupervised – zero labels used).
+
+    Strategy: pre-load ALL graphs to GPU once, then do true per-sample SGD
+    (one optimizer.step() per graph).  This matches the original v1 training
+    behaviour (best Sil=0.33, CHI=11853) and avoids two failure modes:
+      (a) gradient accumulation → mini-batch GD → converges to worse optima
+      (b) DataLoader batch merging → cross-graph negative sampling artefacts
+
+    Per-sample SGD on small graphs is fast on GPU once the data is in VRAM:
+    ~16k small CUDA kernel launches per epoch, no CPU-GPU transfer overhead.
+
+    Parameters
+    ----------
+    encoder : GCNUnsupervisedEncoder or GATUnsupervisedEncoder
+    dataset : list of torch_geometric.data.Data  (labels are IGNORED)
+    cfg     : training hyper-parameters (same keys as DEFAULT_CFG)
+
+    Returns
+    -------
+    gae     : trained torch_geometric.nn.GAE
+    history : {'train_loss': list[float], 'val_loss': list[float]}
+    """
+    from torch_geometric.nn import GAE
+
+    if cfg is None:
+        cfg = {}
+    cfg = {**DEFAULT_CFG, **cfg}
+    seed = cfg.get("seed", 42)
+
+    device = torch.device(cfg["device"])
+    gae = GAE(encoder).to(device)
+
+    optimizer = torch.optim.Adam(
+        gae.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"]
+    )
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer, mode="min", factor=0.5, patience=10
+    )
+
+    # Train / val split
+    rng = np.random.default_rng(seed)
+    indices   = rng.permutation(len(dataset))
+    n_val     = max(1, int(len(dataset) * 0.15))
+    val_idx   = indices[:n_val].tolist()
+    train_idx = indices[n_val:].tolist()
+
+    # Pre-load ALL graphs to GPU once (avoids repeated CPU→GPU transfer)
+    train_gpu = [dataset[i].to(device) for i in train_idx]
+    val_gpu   = [dataset[i].to(device) for i in val_idx]
+
+    history          = {"train_loss": [], "val_loss": []}
+    best_val_loss    = float("inf")
+    patience_counter = 0
+    best_state       = None
+
+    for epoch in range(1, cfg["epochs"] + 1):
+        # ---- train: true per-sample SGD (one step per graph) --------------
+        gae.train()
+        perm       = torch.randperm(len(train_gpu)).tolist()
+        epoch_loss = torch.zeros(1, device=device)
+        count      = 0
+
+        for idx in perm:
+            data = train_gpu[idx]
+            if data.edge_index.shape[1] == 0:
+                continue
+            edge_attr = _get_edge_attr_from_data(data)
+            optimizer.zero_grad()
+            z    = gae.encode(data.x, data.edge_index, edge_attr=edge_attr)
+            loss = gae.recon_loss(z, data.edge_index)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(gae.parameters(), max_norm=1.0)
+            optimizer.step()
+            epoch_loss = epoch_loss + loss.detach()
+            count     += 1
+
+        # Single CPU sync per epoch (reading epoch_loss scalar)
+        avg_train = float(epoch_loss) / max(count, 1)
+
+        # ---- val ----------------------------------------------------------
+        gae.eval()
+        val_epoch_loss = torch.zeros(1, device=device)
+        v_count = 0
+        with torch.no_grad():
+            for data in val_gpu:
+                if data.edge_index.shape[1] == 0:
+                    continue
+                edge_attr = _get_edge_attr_from_data(data)
+                z = gae.encode(data.x, data.edge_index, edge_attr=edge_attr)
+                val_epoch_loss = val_epoch_loss + gae.recon_loss(z, data.edge_index)
+                v_count += 1
+        avg_val = float(val_epoch_loss) / max(v_count, 1)
+
+        scheduler.step(avg_val)
+        history["train_loss"].append(avg_train)
+        history["val_loss"].append(avg_val)
+
+        # ---- early stopping -----------------------------------------------
+        if avg_val < best_val_loss:
+            best_val_loss    = avg_val
+            patience_counter = 0
+            best_state = {k: v.cpu().clone() for k, v in gae.state_dict().items()}
+        else:
+            patience_counter += 1
+
+        if patience_counter >= cfg["patience"]:
+            print(f"  Early stopping at epoch {epoch}.")
+            break
+
+        print(
+            f"  Epoch {epoch:4d} | "
+            f"train_loss={avg_train:.4f} | val_loss={avg_val:.4f}"
+        )
+
+    if best_state is not None:
+        gae.load_state_dict(best_state)
+
+    return gae, history
+
+
+def extract_gae_graph_embeddings(
+    gae,
+    dataset: list,
+    device: str = "cpu",
+    batch_size: int = 64,
+) -> np.ndarray:
+    """
+    Extract graph-level embeddings from a trained GAE.
+
+    Node embeddings from the encoder are aggregated with global_mean_pool
+    to produce one fixed-size vector per passing network.
+
+    Parameters
+    ----------
+    gae       : trained torch_geometric.nn.GAE
+    dataset   : list of torch_geometric.data.Data
+    device    : 'cpu' or 'cuda'
+    batch_size: mini-batch size for inference
+
+    Returns
+    -------
+    np.ndarray, shape (n_graphs, out_dim)
+    """
+    from torch_geometric.loader import DataLoader
+    from torch_geometric.nn import global_mean_pool
+
+    gae.eval()
+    dev = torch.device(device)
+    gae = gae.to(dev)
+
+    loader   = DataLoader(dataset, batch_size=batch_size, shuffle=False)
+    all_embs = []
+
+    with torch.no_grad():
+        for batch in loader:
+            batch     = batch.to(dev)
+            edge_attr = _get_edge_attr_from_data(batch)
+            z         = gae.encode(batch.x, batch.edge_index, edge_attr=edge_attr)
+            graph_z   = global_mean_pool(z, batch.batch)
+            all_embs.append(graph_z.cpu().numpy())
+
+    return np.concatenate(all_embs, axis=0)

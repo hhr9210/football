@@ -1,0 +1,238 @@
+% ===========================================================================
+%  Chapter 1 — Introduction
+% ===========================================================================
+
+\chapter{Introduction}\label{ch:introduction}
+
+This chapter introduces the motivation and research context of the thesis,
+formulates the research questions, defines the scope and delimitations,
+summarises the contributions, and outlines the structure of the document.
+
+
+% ===================================================================
+\section{Research Motivation}\label{sec:motivation}
+% ===================================================================
+
+The quantitative analysis of football performance has evolved significantly
+over the past decade, driven by the increasing availability of detailed
+match event data and advances in machine learning.  Early approaches in
+football analytics primarily relied on structured statistical data and
+traditional machine learning models.  These methods typically use engineered
+features---such as pass completion rate, shots on target, and defensive
+actions---to predict outcomes or evaluate player performance.  While such
+approaches are computationally efficient and interpretable, they
+fundamentally treat players as independent entities and largely ignore the
+relational nature of the game.
+
+Football is, however, inherently a collective and interactive sport, where
+performance emerges from coordinated actions among players rather than
+isolated individual contributions.  Traditional machine learning models,
+including Logistic Regression, Random Forest, and gradient boosting methods,
+can capture correlations between features and outcomes, but they struggle
+to explicitly model inter-player dependencies.  As a result, important
+aspects of team organisation---such as passing structure, spatial
+coordination, and tactical roles---are often only indirectly reflected in
+aggregated statistics.
+
+The introduction of deep learning methods has provided new opportunities to
+model more complex patterns in football data.  In particular, sequence-based
+models such as Recurrent Neural Networks (RNNs) and Long Short-Term Memory
+(LSTM) networks have been applied to event streams to capture temporal
+dependencies in matches.  These models are capable of learning dynamic
+patterns, such as momentum shifts and short-term tactical changes, which are
+difficult to represent using static features.  Nevertheless, while sequential
+models improve the representation of temporal structure, they still do not
+explicitly capture the relational structure between players at a given point
+in time.
+
+To address this limitation, recent research has increasingly turned to
+graph-based representations of football data.  In such representations,
+players are modelled as nodes and interactions (e.g.\ passes or spatial
+proximity) as edges, forming a natural abstraction of team
+behaviour~\cite{pena2012network}.  Graph Neural Networks (GNNs) provide a
+principled framework for learning from such data by combining node features
+with graph topology through message passing mechanisms.  Unlike traditional
+models, GNNs can explicitly model how information flows between players and
+how local interactions contribute to global team structure.
+
+This shift from tabular to relational modelling opens two complementary
+research directions.  The first is \emph{predictive}: whether GNN-based
+representations of passing interactions can improve match outcome prediction
+compared to standard baselines.  The second is \emph{structural}: whether
+learned graph embeddings capture tactical style groupings that are
+inaccessible to classical handcrafted network metrics.  Both directions
+address an important gap in the existing literature---the lack of a
+framework that integrates interpretable network-based analysis with the
+representational power of graph-based deep learning~\cite{rein2016big}.
+
+This thesis investigates both directions jointly.  On the predictive side,
+two GNN architectures---a Graph Convolutional Network (GCN) and a Graph
+Attention Network (GAT)---are designed and compared for match outcome
+classification, with the GAT incorporating edge-weighted multi-head
+attention and adaptive graph-level pooling to identify key players and
+passing channels.  On the structural side, the graph-level embeddings
+learned by these models are compared with handcrafted network metrics as
+feature representations for unsupervised tactical style clustering, with
+the aim of understanding what relational information each representation
+is able to recover.
+
+
+% ===================================================================
+\section{Problem Formulation}\label{sec:problem}
+% ===================================================================
+
+The thesis addresses two interrelated problems.
+
+\paragraph{Match outcome prediction.}
+Each football match is represented as a directed weighted graph
+$G = (V, E, w)$, where nodes $V$ correspond to players, edges $E$
+represent passing interactions, and weights $w$ encode interaction
+frequency.  Node features capture individual player behaviour (e.g.\
+total involvement, initiation ability, offensive threat).  The task is
+to learn a function $f_\theta: G \to \hat{y}$ that maps a match graph
+to a predicted outcome $\hat{y} \in \{\text{home win},\, \text{away win},\,
+\text{draw}\}$.  Two GNN architectures are compared: a standard GCN with
+uniform mean pooling, and a GAT with edge-weighted attention and
+attentional graph pooling.
+
+\paragraph{Tactical style clustering.}
+Using the same 16{,}195 team-match passing networks, each graph is
+represented in two alternative ways: (i)~a six-dimensional vector of
+handcrafted network metrics (density, degree centralisation, clustering
+coefficient, average pass weight, weighted degree entropy, and pass flow
+centralisation), and (ii)~a 64-dimensional graph-level embedding extracted
+from a trained GAT encoder.  Standard clustering algorithms are then
+applied to both representations, and the resulting partitions are
+evaluated and compared to investigate whether graph neural networks
+recover structural patterns that aggregate metrics cannot capture.
+
+
+% ===================================================================
+\section{Research Questions}\label{sec:rqs}
+% ===================================================================
+
+The thesis addresses the following research questions:
+
+\begin{description}
+  \item[RQ1.] Can GNN-based models (GCN and GAT) effectively learn from
+        football match interaction graphs, and does the attention mechanism
+        in GAT provide an advantage over uniform aggregation in GCN for
+        match outcome prediction?
+
+  \item[RQ2.] Can team-match interaction graphs be grouped into
+        structurally distinct tactical clusters using handcrafted
+        network metrics, and are the resulting clusters interpretable
+        in football terms?
+
+  \item[RQ3.] Do GNN-based graph embeddings produce a different partition
+        of passing networks compared to metrics-based clustering, and
+        to what extent do the two representations capture complementary
+        structural information about team tactics?
+
+  \item[RQ4.] Can GNN embeddings resolve finer-grained sub-structures
+        within groups that appear homogeneous under aggregate
+        network metrics?
+\end{description}
+
+
+% ===================================================================
+\section{Scope and Delimitation}\label{sec:scope}
+% ===================================================================
+
+This study focuses on modelling football team interaction structures
+from match event data using graph-based methods.  The following
+delimitations define the boundaries of the work:
+
+\begin{itemize}
+  \item \textbf{Event-based data only.}  The analysis relies on on-ball
+        event data (primarily passes).  Off-ball movement, spatial
+        tracking data, and defensive shape are not explicitly modelled.
+
+  \item \textbf{Passing networks only.}  Graph construction is based on
+        pass events.  Other interaction types---such as dribbles,
+        defensive duels, or spatial proximity---are not included.
+
+  \item \textbf{Match-level unit of analysis.}  Each sample corresponds
+        to one team in one match.  Long-term player development and
+        season-level tactical evolution are outside the scope.
+
+  \item \textbf{Unsupervised tactical analysis.}  No ground-truth tactical
+        labels are available.  All clustering is evaluated using internal
+        quality metrics; tactical interpretations are descriptive and
+        exploratory.
+
+  \item \textbf{Single-layer graphs.}  Each team-match instance is
+        represented as one directed weighted graph.  Multi-layer or
+        temporal interaction graphs are not explored.
+
+  \item \textbf{No causal inference.}  The structural influence measures
+        and performance comparisons in this thesis are associative rather
+        than causal.
+\end{itemize}
+
+
+% ===================================================================
+\section{Contributions}\label{sec:contributions}
+% ===================================================================
+
+The main contributions of this thesis are as follows:
+
+\begin{itemize}
+  \item \textbf{GNN-based match outcome prediction.}  Two graph neural
+        network models---a GCN baseline and a GAT with edge-weighted
+        multi-head attention and attentional pooling---are designed,
+        implemented, and evaluated on a large dataset of football matches.
+        The architectures demonstrate that modelling inter-player
+        dependencies as a graph improves over feature-independent baselines,
+        and that attention mechanisms enable adaptive identification of
+        tactically important passing channels and key players.
+
+  \item \textbf{Comparative clustering study.}  A systematic empirical
+        comparison is conducted between metrics-based and GNN-embedding-based
+        representations for unsupervised tactical style clustering.
+        Experiments across fixed-$K$, dynamic-$K$, and hierarchical
+        clustering protocols, together with a sub-cluster analysis, reveal
+        that learned embeddings encode relational information invisible
+        to handcrafted metrics.
+
+  \item \textbf{Tactical interpretation.}  The cluster profiles are
+        projected onto domain-level metrics to provide interpretable
+        tactical descriptions.  Sub-cluster analysis demonstrates that
+        GAT embeddings distinguish topologically distinct passing
+        organisations---such as single-hub versus dual-hub styles---within
+        groups that appear homogeneous under aggregate metrics.
+\end{itemize}
+
+
+% ===================================================================
+\section{Thesis Structure}\label{sec:structure}
+% ===================================================================
+
+The remainder of the thesis is organised as follows.
+
+\textbf{Chapter~\ref{ch:background}} provides the theoretical foundation
+and reviews related work in football analytics, network-based team
+modelling, and graph neural networks.  It highlights the limitations of
+traditional statistical approaches, motivates the use of graph-based
+methods, and identifies the research gap addressed by this thesis.
+
+\textbf{Chapter~3} presents the methodological framework.  It describes
+graph construction from match event data, the six handcrafted network
+metrics, the GCN and GAT model architectures, the loss function and
+optimisation strategy, and the clustering and evaluation procedures used
+for the structural analysis.
+
+\textbf{Chapter~4} details the experimental setup for both parts of the
+thesis: data preprocessing, model training configurations for GCN and GAT
+match outcome prediction, and the comparative clustering pipeline including
+feature preparation, clustering protocols, and evaluation metrics.
+
+\textbf{Chapter~5} presents and discusses the results.  Section~5.1--5.2
+report the match outcome prediction performance of GCN and GAT.
+Section~5.3 presents the structural clustering results, covering
+fixed-$K$ and dynamic-$K$ comparisons, algorithm robustness checks,
+cluster profile analysis, and sub-cluster discovery.  Section~5.4
+provides a joint discussion connecting the two parts.
+
+\textbf{Chapter~6} summarises the principal findings, reflects on the
+limitations of the study, and suggests directions for future research.

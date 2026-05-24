@@ -1,0 +1,5 @@
+method,ARI_vs_KMeans,NMI_vs_KMeans,disagree_pct
+Agglomerative_ward,0.5169,0.5094,62.0
+Agglomerative_complete,0.2152,0.2392,46.0
+Agglomerative_average,0.003,0.0098,72.7
+GAT-GAE,0.121,0.1314,75.1

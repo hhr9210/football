@@ -1,0 +1,21 @@
+{
+  "data": ".",
+  "k": 4,
+  "hidden": 64,
+  "out_dim": 32,
+  "heads": 4,
+  "dropout": 0.3,
+  "epochs": 5,
+  "lr": 0.001,
+  "batch_size": 64,
+  "patience": 20,
+  "n_perms": 0,
+  "models": [
+    "gcn"
+  ],
+  "device": null,
+  "seed": 42,
+  "out_dir": "results/experiment_gae",
+  "timestamp": "2026-04-15T17:54:43",
+  "device_resolved": "cuda"
+}

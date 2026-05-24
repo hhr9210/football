@@ -34,7 +34,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from torch_geometric.nn import GCNConv, GATConv, global_mean_pool
+from torch_geometric.nn import GCNConv, GATConv, SAGEConv, global_mean_pool
 
 
 # ---------------------------------------------------------------------------
@@ -208,6 +208,148 @@ def _get_edge_attr(data) -> torch.Tensor | None:
     if ea.dim() == 1:
         ea = ea.float().unsqueeze(1)   # (E,) → (E, 1)
     return ea.float()
+
+
+# ---------------------------------------------------------------------------
+# Unsupervised encoders for Graph AutoEncoder (GAE)
+# ---------------------------------------------------------------------------
+
+class GCNUnsupervisedEncoder(nn.Module):
+    """
+    Two-layer GraphSAGE encoder for Graph AutoEncoder (completely label-free).
+
+    Uses SAGEConv instead of GCNConv to avoid the over-smoothing / dimensional
+    collapse problem in dense football passing graphs:
+      - SAGEConv concatenates self-embedding with mean-aggregated neighbour
+        embeddings, preserving node identity across layers.
+      - Edge weights (pass frequency) are incorporated via manual feature
+        augmentation before the first layer.
+      - No L2 normalisation needed: SAGEConv's concatenation keeps embeddings
+        well-separated by construction.
+
+    Architecture: edge-weight augment → SAGE(in+1→hidden) → ReLU → SAGE(hidden→out_dim)
+    """
+
+    def __init__(
+        self,
+        num_node_features: int = NUM_NODE_FEATURES,
+        hidden_dim: int = 64,
+        out_dim: int = 32,
+    ):
+        super().__init__()
+        # +1 because we append the mean edge weight as an extra node feature
+        self.conv1 = SAGEConv(num_node_features + 1, hidden_dim)
+        self.conv2 = SAGEConv(hidden_dim, out_dim)
+
+    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, **kwargs) -> torch.Tensor:
+        # Incorporate edge weights as a per-node feature (mean of incident weights)
+        edge_attr = kwargs.get("edge_attr", None)
+        if edge_attr is not None:
+            ea = edge_attr.view(-1).float()
+            # mean incoming edge weight for each node
+            num_nodes = x.size(0)
+            weight_sum = torch.zeros(num_nodes, device=x.device).scatter_add(
+                0, edge_index[1], ea
+            )
+            deg = torch.zeros(num_nodes, device=x.device).scatter_add(
+                0, edge_index[1], torch.ones_like(ea)
+            ).clamp(min=1)
+            node_weight = (weight_sum / deg).unsqueeze(1)   # (N, 1)
+        else:
+            node_weight = torch.zeros(x.size(0), 1, device=x.device)
+        x = torch.cat([x, node_weight], dim=1)              # (N, 9+1)
+        x = F.relu(self.conv1(x, edge_index))
+        x = self.conv2(x, edge_index)
+        return x
+
+
+class GATUnsupervisedEncoder(nn.Module):
+    """
+    Two-layer GAT encoder for Graph AutoEncoder (completely label-free).
+
+    Outputs node-level embeddings (no pooling, no classifier head).
+    Attention weights let the encoder focus on structurally important
+    passing connections when building node representations.
+
+    Architecture: GAT(in→hidden, heads) → ELU → GAT(hidden→out_dim, 1 head)
+    Edge features (pass frequency) are fed to the attention mechanism,
+    consistent with the supervised GATClassifier architecture.
+    """
+
+    def __init__(
+        self,
+        num_node_features: int = NUM_NODE_FEATURES,
+        hidden_dim: int = 64,
+        out_dim: int = 32,
+        heads: int = 4,
+        dropout: float = 0.3,
+    ):
+        super().__init__()
+        assert hidden_dim % heads == 0, "hidden_dim must be divisible by heads"
+        self.conv1 = GATConv(
+            num_node_features, hidden_dim // heads,
+            heads=heads, dropout=dropout, concat=True,
+            edge_dim=1,
+        )
+        self.conv2 = GATConv(
+            hidden_dim, out_dim,
+            heads=1, dropout=dropout, concat=False,
+            edge_dim=1,
+        )
+        self.dropout_p = dropout
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        edge_index: torch.Tensor,
+        edge_attr: torch.Tensor | None = None,
+        **kwargs,
+    ) -> torch.Tensor:
+        x = F.dropout(x, p=self.dropout_p, training=self.training)
+        x = F.elu(self.conv1(x, edge_index, edge_attr=edge_attr))
+        x = F.dropout(x, p=self.dropout_p, training=self.training)
+        return self.conv2(x, edge_index, edge_attr=edge_attr)
+
+
+def build_unsupervised_encoder(
+    model_type: str,
+    hidden_dim: int = 64,
+    out_dim: int = 32,
+    heads: int = 4,
+    dropout: float = 0.3,
+) -> nn.Module:
+    """
+    Factory for unsupervised GAE encoders.
+
+    Parameters
+    ----------
+    model_type : 'gcn' or 'gat'
+    hidden_dim : hidden layer width
+    out_dim    : per-node embedding dimensionality (output of encoder)
+    heads      : attention heads (GAT only)
+    dropout    : dropout rate   (GAT only)
+
+    Returns
+    -------
+    GCNUnsupervisedEncoder or GATUnsupervisedEncoder
+    """
+    model_type = model_type.lower()
+    if model_type == "gcn":
+        return GCNUnsupervisedEncoder(
+            num_node_features=NUM_NODE_FEATURES,
+            hidden_dim=hidden_dim,
+            out_dim=out_dim,
+        )
+    elif model_type == "gat":
+        return GATUnsupervisedEncoder(
+            num_node_features=NUM_NODE_FEATURES,
+            hidden_dim=hidden_dim,
+            out_dim=out_dim,
+            heads=heads,
+            dropout=dropout,
+        )
+    else:
+        raise ValueError(f"Unknown model_type: {model_type!r}. Choose 'gcn' or 'gat'.")
 
 
 def build_model(

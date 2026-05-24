@@ -40,7 +40,11 @@ import matplotlib.pyplot as plt
 
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import (
+    silhouette_score,
+    calinski_harabasz_score,
+    davies_bouldin_score,
+)
 from sklearn.decomposition import PCA
 from sklearn.manifold import TSNE
 
@@ -111,16 +115,23 @@ def evaluate_clustering(X_scaled: np.ndarray, labels: np.ndarray) -> dict:
     Returns
     -------
     dict with keys:
-        silhouette_score  : float  (higher is better, range [-1, 1])
-        inertia           : float  (within-cluster sum of squares; lower is better)
-        n_clusters        : int
-        cluster_sizes     : dict {cluster_id: count}
+        silhouette_score       : float  (higher is better, range [-1, 1])
+        calinski_harabasz      : float  (higher is better; ratio of between/within dispersion)
+        davies_bouldin         : float  (lower is better; avg cluster similarity)
+        n_clusters             : int
+        cluster_sizes          : dict {cluster_id: count}
     """
     unique, counts = np.unique(labels, return_counts=True)
+    n_unique = len(unique)
+    sil = float(silhouette_score(X_scaled, labels, sample_size=min(5000, len(labels)), random_state=42)) if n_unique >= 2 else float("nan")
+    chi = float(calinski_harabasz_score(X_scaled, labels)) if n_unique >= 2 else float("nan")
+    dbi = float(davies_bouldin_score(X_scaled, labels)) if n_unique >= 2 else float("nan")
     return {
-        "silhouette_score": float(silhouette_score(X_scaled, labels, sample_size=min(5000, len(labels)), random_state=42)),
-        "n_clusters": int(len(unique)),
-        "cluster_sizes": dict(zip(unique.tolist(), counts.tolist())),
+        "silhouette_score":  round(sil, 4),
+        "calinski_harabasz": round(chi, 2),
+        "davies_bouldin":    round(dbi, 4),
+        "n_clusters":        int(n_unique),
+        "cluster_sizes":     dict(zip(unique.tolist(), counts.tolist())),
     }
 
 
@@ -240,3 +251,111 @@ def cluster_embeddings(
     labels = km.fit_predict(emb_scaled)
     sil = float(silhouette_score(emb_scaled, labels, sample_size=min(5000, len(labels)), random_state=42)) if k > 1 else 0.0
     return labels, sil
+
+
+# ---------------------------------------------------------------------------
+# NEW: Multi-seed stability test
+# ---------------------------------------------------------------------------
+
+def stability_test(
+    X: np.ndarray,
+    k: int,
+    n_seeds: int = 10,
+) -> dict:
+    """
+    Run K-Means with ``n_seeds`` different random seeds and report the
+    distribution of Silhouette Scores.  A small standard deviation indicates
+    that the cluster structure is robust and not an artefact of random
+    initialisation.
+
+    Parameters
+    ----------
+    X       : standardised feature / embedding matrix
+    k       : number of clusters
+    n_seeds : how many independent K-Means runs to perform
+
+    Returns
+    -------
+    dict with keys:
+        mean_silhouette : float
+        std_silhouette  : float
+        all_scores      : list[float]   (one per seed)
+    """
+    scores = []
+    for seed in range(n_seeds):
+        km  = KMeans(n_clusters=k, random_state=seed, n_init=20)
+        lbl = km.fit_predict(X)
+        sil = float(
+            silhouette_score(X, lbl, sample_size=min(5000, len(X)), random_state=42)
+        )
+        scores.append(sil)
+    return {
+        "mean_silhouette": round(float(np.mean(scores)), 4),
+        "std_silhouette":  round(float(np.std(scores)),  4),
+        "all_scores":      [round(s, 4) for s in scores],
+    }
+
+
+# ---------------------------------------------------------------------------
+# NEW: Permutation significance test
+# ---------------------------------------------------------------------------
+
+def permutation_significance_test(
+    X: np.ndarray,
+    labels: np.ndarray,
+    n_perms: int = 200,
+    random_state: int = 42,
+) -> dict:
+    """
+    Test whether the observed Silhouette Score is significantly better than
+    what would be expected from a random label assignment.
+
+    Procedure
+    ---------
+    1. Compute the actual Silhouette Score for the given labels.
+    2. Repeat ``n_perms`` times: randomly permute labels and recompute Silhouette.
+    3. p-value = fraction of permutations achieving >= actual score.
+
+    A p-value < 0.05 indicates that the clustering captures genuine structure
+    (not just noise).
+
+    Parameters
+    ----------
+    X            : feature matrix (same space used to compute actual Silhouette)
+    labels       : cluster assignment array
+    n_perms      : number of permutations (200 gives stable p-value estimates)
+    random_state : seed for reproducibility
+
+    Returns
+    -------
+    dict with keys:
+        actual_silhouette : float
+        perm_mean         : float  (mean Silhouette over permutations)
+        perm_std          : float
+        p_value           : float  (fraction of perms >= actual; lower is better)
+        significant       : bool   (p_value < 0.05)
+    """
+    rng = np.random.default_rng(random_state)
+    actual = float(
+        silhouette_score(X, labels, sample_size=min(5000, len(X)), random_state=42)
+    )
+    perm_scores = []
+    for _ in range(n_perms):
+        shuffled = rng.permutation(labels)
+        try:
+            sil = float(
+                silhouette_score(X, shuffled, sample_size=min(5000, len(X)), random_state=42)
+            )
+        except ValueError:
+            continue
+        perm_scores.append(sil)
+
+    perm_arr = np.array(perm_scores)
+    p_val    = float(np.mean(perm_arr >= actual))
+    return {
+        "actual_silhouette": round(actual, 4),
+        "perm_mean":         round(float(perm_arr.mean()), 4),
+        "perm_std":          round(float(perm_arr.std()),  4),
+        "p_value":           round(p_val, 4),
+        "significant":       p_val < 0.05,
+    }

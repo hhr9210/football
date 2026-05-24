@@ -1,0 +1,290 @@
+% ===========================================================================
+%  Chapter 2 — Background and Related Work
+% ===========================================================================
+
+\chapter{Background and Related Work}\label{ch:background}
+
+This chapter provides the theoretical foundations and reviews the related
+literature that motivates the present work.  We begin by introducing
+football passing networks as a graph representation, then survey
+traditional network metrics, machine learning approaches, and graph neural
+networks in the context of football analytics.  Finally, we discuss
+unsupervised clustering for tactical style discovery and identify the
+research gap addressed by this thesis.
+
+
+% ===================================================================
+\section{Football as Passing Networks}\label{sec:passing-networks}
+% ===================================================================
+
+Modern football analysis increasingly relies on fine-grained event data
+that record every on-ball action---passes, shots, tackles, and
+interceptions---together with spatial coordinates and
+timestamps~\cite{pappalardo2019public}.  Among all event types, passes
+constitute the majority of actions in a typical match and serve as the
+primary means of team coordination.
+
+A natural way to model passing behaviour is to represent each team's
+interactions as a \emph{directed weighted graph}
+$G = (V, E, w)$~\cite{pena2012network}, where:
+
+\begin{itemize}
+  \item $V$ is the set of players who appeared in the match,
+  \item $E \subseteq V \times V$ is the set of directed edges, where
+        $(u, v) \in E$ indicates that player~$u$ passed to player~$v$, and
+  \item $w: E \to \mathbb{R}^{+}$ assigns to each edge a weight equal to
+        the number of passes along that connection.
+\end{itemize}
+
+\noindent
+This graph representation---commonly referred to as a \emph{passing
+network}---captures the relational structure of team play: which players
+interact, how frequently, and in which direction.  Compared to aggregate
+statistics (e.g.\ total passes, possession percentage), passing networks
+preserve the topology of interactions and enable the application of
+graph-theoretic tools to characterise team
+behaviour~\cite{gyarmati2014searching}.
+
+
+% ===================================================================
+\section{Network Metrics for Playing Style Analysis}
+\label{sec:network-metrics}
+% ===================================================================
+
+Once a team's passing behaviour is represented as a graph, a variety of
+network metrics can be computed to quantify structural properties of the
+passing network.  Commonly used metrics include:
+
+\begin{description}
+  \item[Network density] measures the proportion of realised edges out of
+        all possible directed connections.  Higher density indicates a
+        team that distributes passes widely across many player
+        pairs~\cite{pena2012network}.
+
+  \item[Degree centralisation] captures whether passing activity is
+        concentrated around a single hub player or distributed evenly
+        across the team.  High centralisation suggests a playmaker-centric
+        style~\cite{clemente2015using}.
+
+  \item[Clustering coefficient] quantifies the tendency of players to form
+        triangular passing combinations.  A high clustering coefficient
+        indicates compact, combinational play in local
+        sub-groups~\cite{gyarmati2014searching}.
+
+  \item[Betweenness and closeness centrality] identify players who serve
+        as bridges in the passing structure or who are positionally
+        accessible to all teammates, respectively~\cite{pena2012network}.
+\end{description}
+
+\noindent
+These metrics have been used extensively to characterise and compare team
+playing styles.  For example, Clemente et al.~\cite{clemente2015using}
+applied centrality measures to distinguish possession-oriented teams from
+counter-attacking ones, while Gyarmati et
+al.~\cite{gyarmati2014searching} used network motifs to identify recurring
+passing patterns across top European leagues.
+
+Despite their interpretability, handcrafted network metrics have inherent
+limitations.  Each metric independently aggregates over all nodes or edges,
+reducing a variable-size graph to a single scalar value.  This process
+discards information about \emph{which} specific player pairs form key
+passing channels, \emph{how} local sub-structures (e.g.\ triangles, hubs,
+chains) combine into a global formation, and \emph{whether} structurally
+different configurations can produce similar aggregate
+values~\cite{rein2016big}.  As a result, teams with qualitatively
+different interaction patterns may be assigned similar metric profiles,
+limiting the discriminative power of purely metrics-based analyses.
+
+
+% ===================================================================
+\section{Machine Learning Approaches in Football}
+\label{sec:ml-football}
+% ===================================================================
+
+Traditional machine learning methods have been widely applied to football
+analytics, primarily for supervised prediction tasks.  Common algorithms
+include logistic regression, support vector machines, random forests, and
+gradient boosting, which are trained on tabular feature vectors derived
+from match statistics, player attributes, or team-level
+aggregates~\cite{rein2016big}.
+
+Typical applications include match outcome prediction, where models learn
+to classify results (win, draw, loss) based on pre-match or in-match
+features, and player evaluation, where individual performance metrics are
+used to rank or rate players.  These approaches benefit from well-developed
+toolkits and are straightforward to train and interpret.
+
+However, traditional machine learning methods operate on fixed-size
+feature vectors and therefore require the analyst to manually design
+features that summarise team or player behaviour.  This reliance on
+handcrafted features introduces two limitations.  First, the quality of
+predictions is bounded by the expressiveness of the chosen features; if
+important structural patterns are not captured by the feature set, the
+model cannot learn them.  Second, flat feature vectors do not preserve the
+relational structure of interactions between players.  A team's passing
+network contains information about \emph{who connects to whom} and
+\emph{with what frequency}, but this topology is lost when the network is
+reduced to a handful of scalar statistics~\cite{rein2016big}.  These
+limitations motivate the adoption of graph-based learning methods that
+operate directly on relational data.
+
+
+% ===================================================================
+\section{Graph Neural Networks for Football Analysis}
+\label{sec:gnn-football}
+% ===================================================================
+
+Graph Neural Networks (GNNs) extend deep learning to graph-structured data
+by iteratively aggregating information from a node's local neighbourhood.
+At each layer, a node's representation is updated by combining its own
+features with messages received from its neighbours, enabling the model to
+capture multi-hop relational patterns.
+
+\paragraph{Graph Convolutional Networks (GCN).}
+Kipf and Welling~\cite{kipf2017semi} introduced the GCN, which performs a
+spectral-inspired convolution on graphs.  In each layer, a node's
+embedding is updated as a weighted mean of its neighbours' embeddings,
+normalised by degree:
+
+\begin{equation}\label{eq:gcn}
+  \mathbf{h}_v^{(\ell+1)} = \sigma\!\Biggl(
+    \sum_{u \in \mathcal{N}(v) \cup \{v\}}
+    \frac{1}{\sqrt{\deg(u)\,\deg(v)}}\;
+    \mathbf{W}^{(\ell)}\,\mathbf{h}_u^{(\ell)}
+  \Biggr),
+\end{equation}
+
+\noindent
+where $\mathbf{h}_v^{(\ell)}$ is the embedding of node~$v$ at layer~$\ell$,
+$\mathcal{N}(v)$ denotes the set of neighbours,
+$\mathbf{W}^{(\ell)}$ is a learnable weight matrix, and $\sigma$ is a
+non-linear activation function.  GCN treats all neighbours with equal
+importance (after degree normalisation), which makes it computationally
+efficient but limits its ability to distinguish the relative importance of
+different connections.
+
+\paragraph{Graph Attention Networks (GAT).}
+Veli\v{c}kovi\'{c} et al.~\cite{velickovic2018graph} proposed GAT, which
+replaces the fixed normalisation of GCN with a learned attention mechanism.
+Each neighbour~$u$ of node~$v$ is assigned an attention weight
+$\alpha_{uv}$ that reflects the relevance of the connection:
+
+\begin{equation}\label{eq:gat}
+  \mathbf{h}_v^{(\ell+1)} = \sigma\!\Biggl(
+    \sum_{u \in \mathcal{N}(v)}
+    \alpha_{uv}^{(\ell)}\;
+    \mathbf{W}^{(\ell)}\,\mathbf{h}_u^{(\ell)}
+  \Biggr).
+\end{equation}
+
+\noindent
+Multi-head attention further improves expressiveness by allowing the model
+to attend to different aspects of the neighbourhood simultaneously.  In
+the context of football passing networks, GAT can learn to assign higher
+attention to tactically important connections---such as a playmaker's key
+partnerships---rather than treating all passing channels equally.
+Additionally, GAT supports edge features (e.g.\ pass frequency), enabling
+the attention mechanism to incorporate edge-level information into
+aggregation~\cite{brody2022how}.
+
+\paragraph{Applications in football.}
+Several recent studies have applied GNNs to football data.  Yeung et
+al.~\cite{yeung2023strategic} used GCN-based architectures on passing
+networks for match outcome prediction, demonstrating that graph-based
+features outperform traditional tabular representations.
+Saraiva~\cite{saraiva2024graph} explored graph attention mechanisms for
+player performance evaluation, while
+Wu et al.~\cite{wu2024comprehensive} provided a comprehensive survey of
+deep learning methods---including GNNs---in sports analytics.  However,
+the majority of these works focus on \emph{supervised prediction tasks}
+(e.g.\ win/loss classification, player rating), and the use of GNN-learned
+representations for unsupervised tactical style discovery remains largely
+unexplored.
+
+
+% ===================================================================
+\section{Unsupervised Clustering for Style Discovery}
+\label{sec:clustering-related}
+% ===================================================================
+
+Unlike match outcome prediction, tactical style classification lacks
+ground truth labels: there is no universally agreed-upon taxonomy of
+playing styles, and expert annotations are subjective and expensive to
+obtain at scale.  This makes unsupervised clustering a natural approach
+for style discovery, as it allows the data to reveal groupings without
+requiring pre-defined categories.
+
+\paragraph{Metrics-based clustering.}
+The most straightforward approach applies standard clustering algorithms
+(e.g.\ K-Means~\cite{lloyd1982least}) to the handcrafted network metrics
+discussed in Section~\ref{sec:network-metrics}.  Each team-match sample is
+represented as a fixed-length feature vector, and clusters are formed based
+on Euclidean distances in the metric space.  Cluster quality is typically
+assessed using internal validation measures such as the Silhouette
+Score~\cite{rousseeuw1987silhouettes}.  Gyarmati et
+al.~\cite{gyarmati2014searching} used this strategy to group teams by
+their dominant passing motifs, identifying distinct stylistic archetypes
+across European leagues.
+
+While interpretable, metrics-based clustering inherits the limitations of
+the underlying features: it cannot distinguish teams whose passing
+networks differ in topology but produce similar aggregate statistics.
+Moreover, the fixed low-dimensional feature space constrains the
+clustering algorithm's ability to detect complex, multi-dimensional
+stylistic patterns.
+
+\paragraph{Representation learning and clustering.}
+In domains beyond football, representation learning via neural networks
+has been combined with clustering to discover meaningful groupings in
+complex data.  Graph autoencoders and contrastive learning methods learn
+low-dimensional embeddings from graph-structured data, which can then be
+clustered using standard algorithms~\cite{kipf2016variational}.  These
+approaches have been successfully applied in social network analysis,
+molecular property prediction, and recommendation systems.
+
+In the sports domain, however, the application of GNN-learned
+representations for unsupervised clustering remains limited.  Most
+existing work either applies GNNs to supervised tasks or uses traditional
+metrics for clustering, but does not combine GNN representation learning
+with unsupervised style discovery.  This gap motivates the comparative
+approach adopted in this thesis.
+
+
+% ===================================================================
+\section{Research Gap and Motivation}\label{sec:research-gap}
+% ===================================================================
+
+The preceding review reveals three key gaps in the current literature:
+
+\begin{enumerate}
+  \item \textbf{Metrics cannot capture complex structures.}
+        Handcrafted network metrics reduce a variable-size passing graph
+        to a fixed set of scalar values, discarding relational information
+        about player-to-player interactions and higher-order topological
+        patterns.  Teams with qualitatively different passing structures
+        can produce similar metric profiles.
+
+  \item \textbf{Prediction methods do not explain structure.}
+        GNN-based approaches in football have primarily focused on
+        supervised prediction tasks (match outcome, player evaluation).
+        While effective for classification, these methods do not directly
+        address the question of \emph{how} teams differ structurally or
+        \emph{what} tactical patterns characterise each group.
+
+  \item \textbf{Lack of GNN-based unsupervised clustering in football.}
+        Although GNNs produce rich graph-level representations that capture
+        relational and higher-order information, their potential for
+        unsupervised tactical style discovery through clustering has not
+        been systematically explored.  No prior work, to our knowledge,
+        has compared metrics-based and GNN-embedding-based clustering on
+        football passing networks.
+\end{enumerate}
+
+\noindent
+This thesis addresses these gaps by conducting a systematic comparison
+between handcrafted metrics-based clustering and GNN-embedding-based
+clustering on a large-scale dataset of football passing networks.  The
+comparison evaluates clustering quality, structural alignment, and
+interpretability, and includes a sub-cluster analysis to test whether GNN
+embeddings reveal fine-grained tactical variation that aggregate metrics
+cannot distinguish.

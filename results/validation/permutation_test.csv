@@ -1,0 +1,4 @@
+Method,Actual Sil,Perm Mean Sil,Perm Std Sil,p-value,Significant (p<.05)
+Metrics K-Means,0.213,-0.0101,0.0042,0.0,True
+GAT Embeddings K-Means,0.0699,-0.0097,0.0031,0.0,True
+GCN Embeddings K-Means,0.0211,-0.0096,0.0031,0.0,True

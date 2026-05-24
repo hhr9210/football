@@ -1,0 +1,30 @@
+VALIDATION ANALYSIS SUMMARY
+=================================================================
+
+1. CROSS-SPACE SILHOUETTE (all methods evaluated in 6-dim metrics space)
+-----------------------------------------------------------------
+                Method  Silhouette (orig. space)  Calinski-Harabasz (orig. space)  Davies-Bouldin (orig. space)  Silhouette (own space)
+       Metrics K-Means                    0.2130                          4375.18                        1.5075                  0.2130
+GAT Embeddings K-Means                    0.0699                          1699.90                        2.6498                  0.3427
+GCN Embeddings K-Means                    0.0211                          1225.42                        3.5075                  0.2788
+
+Key insight: If GAT Silhouette (orig. space) > Metrics Silhouette (orig. space),
+the superiority is GENUINE and not an own-space artefact.
+
+2. MULTI-SEED STABILITY (10 seeds, own feature space)
+-----------------------------------------------------------------
+                Method  Mean Sil (own space)  Std  Sil (own space)
+       Metrics K-Means                0.2130                0.0000
+GAT Embeddings K-Means                0.3427                0.0000
+GCN Embeddings K-Means                0.2786                0.0002
+
+Key insight: Std < 0.01 indicates a stable, reproducible cluster structure.
+
+3. PERMUTATION SIGNIFICANCE TEST (200 permutations, original space)
+-----------------------------------------------------------------
+                Method  Actual Sil  Perm Mean Sil  p-value  Significant (p<.05)
+       Metrics K-Means      0.2130        -0.0101      0.0                 True
+GAT Embeddings K-Means      0.0699        -0.0097      0.0                 True
+GCN Embeddings K-Means      0.0211        -0.0096      0.0                 True
+
+Key insight: p < 0.05 confirms the clustering is not due to random chance.

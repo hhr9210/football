@@ -34,15 +34,29 @@ seaborn>=0.13
 
 
 
+오늘할일 
 
-1. 코드
-    - metrics 스타일 분류 논문 체크
-    - gnn 스타일 세분화
-    √ - gnn metrics 분석
-2. 론문
-    - 논문 methodology 완성
-    - reference 몇개 추가
-    - experiemnt 소부분 완성
+론문:
+√ 1. statment 쓰기
+√ 2. Machine Learning Methods 왜 비교
+√ 3. 링크 추가
+√ 4. Handcrafted Network Metrics 묘사
+√ 9. 답변 문제 준비
+5. result 고치기
+8. 피피티 만들기
+------------------------------------
+6. discussion 고치기
+7. experiment 수정
 
-3. 영어 숏폼 복습
-4. 이력서 및 면접 준비
+
+问题：
+1. Why did you use passing networks to study tactical style? or do u consider use other types of data to learn tactical style?
+2. Why did you choose these six handcrafted metrics?
+3. What is the limitation of using only these six metrics?
+4. What is the input to the GAT-GAE model?
+5. Why use GAT rather than a simpler GCN?
+6. Why did you choose K=4? even K=2 is the best among the tested K values?
+7. What does Silhouette Score measure?
+8. how do u define the tatical style of a team? 
+9. Why not show all node-level indicators?
+10. Can passing networks fully represent tactical style?
