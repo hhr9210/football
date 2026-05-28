@@ -1,7 +1,0 @@
-Model,Input,Accuracy,Macro F1
-Logistic Regression,metrics,0.9938,0.9929
-SVM,metrics,0.984,0.9835
-Gradient Boosting,metrics,0.9827,0.981
-Random Forest,metrics,0.9753,0.9741
-GAT,graph,0.5558,0.3691
-GCN,graph,0.4006,0.1753

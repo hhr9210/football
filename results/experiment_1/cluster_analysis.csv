@@ -1,3 +1,0 @@
-experiment,method,k,silhouette,ari,nmi
-fixed,Metrics,4,0.2108,,
-fixed,GAT Embeddings,4,0.3385,0.2362,0.2668

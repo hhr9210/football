@@ -1,34 +1,4 @@
-"""
-gnn_model.py
-------------
-GNN architectures for graph-level classification of team tactical styles.
 
-Why GNN for this task?
-----------------------
-A team's passing network is inherently a graph.  Traditional ML models
-reduce that graph to a fixed-size feature vector, discarding the rich
-relational information (who passes to whom, with what frequency, in what
-topological configuration).  GNNs operate directly on the graph structur  e:
-each message-passing layer aggregates information from a node's neighbours,
-allowing the model to learn both local and global structural patterns that
-are not captured by scalar summary statistics.
-
-Two architectures are provided:
-
-GCN (Graph Convolutional Network)
-  - Each layer: h_v = σ(Σ_u (W h_u / sqrt(deg_u * deg_v)))
-  - Simple, fast, strong baseline for graph classification.
-
-GAT (Graph Attention Network)
-  - Each layer learns attention weights α_{uv} for each neighbour u of v:
-    h_v = σ(Σ_u α_{uv} W h_u)
-  - More expressive than GCN: can focus on the most important pass
-    connections (e.g., a playmaker's key partnerships) rather than
-    treating all neighbours equally.
-
-Both models use global mean pooling to produce a fixed-size graph embedding
-from variable-sized node sets, followed by an MLP classifier head.
-"""
 
 import torch
 import torch.nn as nn

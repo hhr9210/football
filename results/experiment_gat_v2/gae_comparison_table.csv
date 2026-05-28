@@ -1,3 +1,0 @@
-Method,Sil (own space),Sil (6-dim space),CHI (6-dim space),DBI (6-dim space),Stability Mean,Stability Std,p-value,Significant (p<.05),ARI vs Metrics,NMI vs Metrics,Disagree %
-Metrics K-Means,0.213,0.213,4375.18,1.5075,0.0,0.0,1.0,False,1.0,1.0,0.0
-GAT-GAE K-Means,0.2262,0.0765,1214.66,3.4518,0.0,0.0,1.0,False,0.1957,0.1684,88.1

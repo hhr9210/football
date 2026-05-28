@@ -1,4 +1,0 @@
-Method,Silhouette (orig. space),Calinski-Harabasz (orig. space),Davies-Bouldin (orig. space),Silhouette (own space)
-Metrics K-Means,0.213,4375.18,1.5075,0.213
-GAT Embeddings K-Means,0.0699,1699.9,2.6498,0.3427
-GCN Embeddings K-Means,0.0211,1225.42,3.5075,0.2788

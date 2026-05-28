@@ -1,4 +1,0 @@
-Method,Mean Sil (own space),Std  Sil (own space),Min Sil,Max Sil
-Metrics K-Means,0.213,0.0,0.213,0.2131
-GAT Embeddings K-Means,0.3427,0.0,0.3427,0.3427
-GCN Embeddings K-Means,0.2786,0.0002,0.2783,0.2788

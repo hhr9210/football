@@ -1,62 +1,14 @@
 # ── Kaggle API ────────────────────────────────────────────────────────────
-# kagglehub: 官方新 SDK，首次运行交互式认证，自动缓存数据，无需手动放置 kaggle.json
+# kagglehub: kaggle.json
 kagglehub>=0.3
 
-# ── Core scientific stack ──────────────────────────────────────────────────
 numpy>=1.24
 pandas>=2.0
 scipy>=1.10
-
-# ── Graph processing ───────────────────────────────────────────────────────
 networkx>=3.1
-
-# ── Machine learning ───────────────────────────────────────────────────────
 scikit-learn>=1.3
-
-# ── Deep learning ─────────────────────────────────────────────────────────
-# Install the correct torch + CUDA variant for your hardware from
-#   https://pytorch.org/get-started/locally/
-# Example CPU-only (works everywhere):
-#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 torch>=2.1
-
-# ── PyTorch Geometric ─────────────────────────────────────────────────────
-# After installing torch, install PyG and its sparse dependencies:
-#   pip install torch-geometric
-# For pre-built wheels (faster):
-#   pip install pyg_lib torch_scatter torch_sparse torch_cluster torch_spline_conv
-#     -f https://data.pyg.org/whl/torch-<VERSION>+<CUDA>.html
 torch-geometric>=2.4
-
-# ── Visualisation ─────────────────────────────────────────────────────────
 matplotlib>=3.7
 seaborn>=0.13
 
-
-
-오늘할일 
-
-론문:
-√ 1. statment 쓰기
-√ 2. Machine Learning Methods 왜 비교
-√ 3. 링크 추가
-√ 4. Handcrafted Network Metrics 묘사
-√ 9. 답변 문제 준비
-5. result 고치기
-8. 피피티 만들기
-------------------------------------
-6. discussion 고치기
-7. experiment 수정
-
-
-问题：
-1. Why did you use passing networks to study tactical style? or do u consider use other types of data to learn tactical style?
-2. Why did you choose these six handcrafted metrics?
-3. What is the limitation of using only these six metrics?
-4. What is the input to the GAT-GAE model?
-5. Why use GAT rather than a simpler GCN?
-6. Why did you choose K=4? even K=2 is the best among the tested K values?
-7. What does Silhouette Score measure?
-8. how do u define the tatical style of a team? 
-9. Why not show all node-level indicators?
-10. Can passing networks fully represent tactical style?

@@ -1,26 +1,3 @@
-"""
-train_gnn.py
-------------
-Training pipeline for GNN-based graph classification of team tactical styles.
-
-Responsibilities
-----------------
-1. Convert team-match samples (with cluster labels) into PyG Data objects.
-2. Split data into train / validation / test sets.
-3. Train GCN and GAT models with early stopping.
-4. Return trained models and test-set predictions for evaluation.
-
-Public API
-----------
-  prepare_pyg_dataset(samples, label_col)   → list of torch_geometric.data.Data
-  split_dataset(dataset, val_ratio, test_ratio, seed)
-      → (train_list, val_list, test_list)
-  train_gnn(model, train_loader, val_loader, cfg)
-      → (trained_model, history_dict)
-  evaluate_gnn(model, loader, device)
-      → (accuracy, macro_f1, y_true, y_pred)
-"""
-
 import os
 import numpy as np
 import torch

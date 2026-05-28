@@ -1,29 +1,3 @@
-"""
-graph_builder.py
-----------------
-Constructs team-level passing networks from raw pass event DataFrames.
-
-Design rationale
-----------------
-Representing a team's passing behaviour as a directed weighted graph
-captures the relational structure between players that flat feature
-vectors cannot express.  Nodes are players; a directed edge (u → v)
-carries weight equal to the number of times player u passed to player v
-during the match.
-
-Public API
-----------
-  build_networkx_graph(passes_df) → nx.DiGraph
-      Returns a NetworkX directed weighted graph for one team-match sample.
-
-  build_pyg_data(passes_df, label)  → torch_geometric.data.Data
-      Returns a PyTorch Geometric Data object ready for GNN training.
-      Node feature matrix X is built from per-player graph statistics.
-
-  build_all_graphs(samples)         → list of dict
-      Convenience wrapper that processes every team-match sample returned
-      by data_loader.build_team_match_samples().
-"""
 
 import networkx as nx
 import numpy as np

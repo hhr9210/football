@@ -1,5 +1,0 @@
-Feature,Clustering,Silhouette (K=4)
-Metrics,K-Means,0.2111
-Metrics,Hierarchical (Ward),0.202
-GAT Embedding,K-Means,0.3447
-GAT Embedding,Hierarchical (Ward),0.2979
