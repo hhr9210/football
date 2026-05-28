@@ -186,18 +186,135 @@ two cluster labels.  The joint distribution of these labels is analysed
 to quantify structural heterogeneity:
 
 \begin{itemize}
-  \item \textbf{ARI and NMI} measure global agreement between the two
-        partitions and serve as summary statistics for cross-method
-        alignment.
-  \item \textbf{Within-metrics-cluster dispersion}: for each metrics
-        macro-cluster, the distribution of GAT-GAE sub-group assignments
-        is examined.  Two intra-match distributional features that are
-        invisible to scalar-based methods---\texttt{clust\_std} (standard
-        deviation of per-player local clustering coefficients) and
-        \texttt{betw\_std} (standard deviation of per-player betweenness
-        centrality)---are compared across GAT sub-groups within the same
-        metrics cluster.
+  \item \textbf{Global agreement} is measured by the Adjusted Rand Index
+        (ARI) and Normalised Mutual Information (NMI), which quantify
+        whether the two representations produce similar or fundamentally
+        different grouping structures.
+  \item \textbf{Within-cluster dispersion} examines, for each
+        metrics-based macro-cluster, how GAT-GAE sub-group labels are
+        distributed.  This reveals whether samples that appear
+        homogeneous under aggregate metrics exhibit internal structural
+        heterogeneity in the learned embedding space.
 \end{itemize}
+
+% - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+\subsubsection{Distributional Statistical Measures}
+\label{sec:dist-measures}
+% - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Aggregate network metrics reduce each team-match graph to a single scalar
+per feature (e.g.\ mean betweenness centrality across all players).  Such
+scalars cannot distinguish whether passing control is spread evenly across
+the squad or concentrated in one or two key players.  To expose this
+within-team heterogeneity, three distributional statistics are computed
+over the per-player values of each node-level metric.
+
+Let $\mathbf{x} = (x_1, x_2, \dots, x_N)$ denote the vector of values of
+a given node feature across all $N$ players in a team-match graph, with
+mean $\bar{x} = \frac{1}{N}\sum_{i=1}^{N} x_i$.
+
+\paragraph{Standard Deviation (Std).}
+Measures the absolute spread of values across players:
+\begin{equation}\label{eq:std}
+  \operatorname{Std}(\mathbf{x})
+  = \sqrt{\frac{1}{N}\sum_{i=1}^{N}\bigl(x_i - \bar{x}\bigr)^{2}}.
+\end{equation}
+A large $\operatorname{Std}$ indicates that players occupy clearly
+differentiated roles; a value near zero implies a flat, role-homogeneous
+structure.
+
+\paragraph{Gini Coefficient (Gini).}
+Measures relative inequality, independent of the overall scale of
+$\mathbf{x}$~\cite{gini1912variabilita}:
+\begin{equation}\label{eq:gini}
+  G(\mathbf{x})
+  = \frac{\displaystyle\sum_{i=1}^{N}\sum_{j=1}^{N}\lvert x_i - x_j \rvert}
+         {2N^{2}\bar{x}},
+  \quad \bar{x} > 0.
+\end{equation}
+$G = 0$ means all players share the metric equally; $G \to 1$ means a
+single player monopolises the value.  Unlike $\operatorname{Std}$, the
+Gini coefficient is scale-invariant and therefore comparable across
+metrics with different units or magnitudes.
+
+\paragraph{Maximum (Max).}
+Captures the peak value held by the single most dominant player:
+\begin{equation}\label{eq:max}
+  \operatorname{Max}(\mathbf{x}) = \max_{i \in \{1,\dots,N\}} x_i.
+\end{equation}
+A high $\operatorname{Max}$ relative to $\bar{x}$ signals the presence of
+an individual who disproportionately controls a specific aspect of the
+passing network.
+
+% - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+\subsubsection{Eight Distributional Indicators}
+\label{sec:eight-indicators}
+% - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Applying the three statistics defined above to four node-level graph
+metrics yields eight distributional indicators.  These indicators are
+computed per team-match and serve as the interpretive lens for
+cross-partition comparison.  They are not used as input features to
+any clustering algorithm; their role is purely diagnostic.
+
+Table~\ref{tab:dist-indicators} lists each indicator together with its
+formal definition and football-domain interpretation.
+
+\begin{table}[htbp]
+\centering
+\caption{Eight distributional indicators used for cross-partition
+interpretation.  Each indicator applies one of the three statistical
+measures (Std, Gini, Max) to a per-player graph metric.}
+\label{tab:dist-indicators}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Indicator} & \textbf{Measure} & \textbf{Football Interpretation} \\
+\midrule
+Betweenness Std
+  & Std
+  & Spread of passing-route control across all players.
+    High values indicate that some players act as critical bridges
+    while others remain peripheral. \\
+Betweenness Max
+  & Max
+  & Degree to which a single player dominates the key passing routes.
+    A high value identifies a playmaker or pivot who most shortest
+    paths must traverse. \\
+Betweenness Gini
+  & Gini
+  & Relative inequality of passing-route control, independent of
+    overall network density.  Distinguishes hierarchical from
+    egalitarian passing structures. \\
+Clustering Coeff Std
+  & Std
+  & Variation in local triangle involvement across players.  High
+    values reflect mixed positional roles where some players form
+    tight triangular combinations while others do not. \\
+PageRank Gini
+  & Gini
+  & Inequality of recursive passing influence across the squad.
+    A high value indicates that few players receive disproportionate
+    attention in the build-up phase. \\
+PageRank Max
+  & Max
+  & Influence concentrated in the single most central player.
+    Reflects the prominence of a target player or primary
+    ball-receiver. \\
+Closeness Std
+  & Std
+  & Variation in how quickly each player can reach others via
+    passing paths.  High values imply positional diversity between
+    deep-lying and advanced players. \\
+Weighted Outdegree Std
+  & Std
+  & Variation in pass volume per player.  High values indicate role
+    specialisation, where certain players act as primary
+    distributors and others as receivers. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \noindent
 This framework tests the hypothesis that teams appearing homogeneous under

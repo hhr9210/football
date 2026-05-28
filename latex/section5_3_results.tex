@@ -263,12 +263,12 @@ GAT-GAE clusters, and Table~\ref{tab:gat-profiles} provides the values.
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{lrccccccc}
     \toprule
-    \textbf{Cluster} & $n$ & \textsc{den} & \textsc{dc} & \textsc{ac} & \textsc{pw} & \textsc{we} & \textsc{fc} & \textbf{Tactical Style} \\
+    \textbf{Cluster} & $n$ & \textsc{den} & \textsc{dc} & \textsc{ac} & \textsc{pw} & \textsc{we} & \textsc{fc} & \textbf{Structural Style} \\
     \midrule
-    C0 & 2{,}580 & $+$0.23 & $+$0.56 & $+$0.83 & $+$0.13 & $+$0.01 & $+$0.34 & Structured Pressing \\
-    C1 & 5{,}222 & $-$0.05 & $-$0.28 & $-$0.31 & $-$0.07 & $-$0.02 & $-$0.24 & Balanced Baseline \\
-    C2 & 5{,}231 & $\mathbf{-0.60}$ & $-$0.28 & $\mathbf{-0.62}$ & $-$0.14 & $+$0.13 & $+$0.07 & Sparse / Direct \\
-    C3 & 3{,}162 & $\mathbf{+0.90}$ & $+$0.48 & $\mathbf{+0.88}$ & $+$0.24 & $-$0.19 & $-$0.00 & Dense Possession \\
+    C0 & 2{,}953 & $+$0.22 & $+$0.46 & $+$0.87 & $+$0.10 & $+$0.02 & $+$0.28 & Multi-Hub Positional Play \\
+    C1 & 5{,}339 & $\mathbf{-0.60}$ & $-$0.32 & $\mathbf{-0.65}$ & $-$0.15 & $+$0.12 & $+$0.04 & Sparse Flat Direct \\
+    C2 & 2{,}601 & $\mathbf{+0.91}$ & $+$0.58 & $\mathbf{+0.95}$ & $+$0.29 & $-$0.11 & $+$0.00 & Dense \& Hub-Driven \\
+    C3 & 5{,}302 & $+$0.03 & $-$0.22 & $-$0.30 & $-$0.05 & $-$0.07 & $-$0.20 & Balanced Transitional \\
     \bottomrule
   \end{tabular}%
   }
@@ -277,11 +277,15 @@ GAT-GAE clusters, and Table~\ref{tab:gat-profiles} provides the values.
 A qualitative difference emerges between the two taxonomies.  Metrics
 clusters are characterised by single dominant features, whereas GAT-GAE
 clusters exhibit \emph{composite multi-dimensional profiles}: C0 combines
-high clustering coefficient \emph{and} high degree centralisation
-simultaneously---a compound tactical pattern that metrics K-Means does not
-isolate as a distinct group.  This suggests that GAT-GAE embeddings capture
-higher-order co-occurrence relationships that scalar aggregates encode
-separately.
+high average clustering coefficient \emph{and} the highest clustering-coefficient
+standard deviation simultaneously---indicating multiple co-existing local
+triangle groups with no single coordinator (Multi-Hub Positional Play).
+C2 pairs the highest density with the highest betweenness maximum---a
+dense network dominated by one key organiser (Dense \& Hub-Driven).
+These compound structural patterns are not isolated as distinct groups by
+metrics K-Means, which reduces each match to six scalar summaries.  This
+suggests that GAT-GAE embeddings capture higher-order co-occurrence
+relationships that scalar aggregates encode separately.
 
 
 % -------------------------------------------------------------------

@@ -7,6 +7,9 @@ but clust_std and betw_std reveal structurally distinct sub-groups.
 """
 
 import os
+import sys
+# Run from project root so relative data/output paths resolve correctly
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -21,7 +24,8 @@ OUT_DIR = "results/experiment_gae/full_analysis"
 
 # ── Load data ──────────────────────────────────────────────────────────────
 df = pd.read_csv(os.path.join(OUT_DIR, "gat_within_km_summary.csv"))
-mc2 = df[df["KMeans Cluster"] == "C2"].reset_index(drop=True)
+# LaTeX MC2 (Dispersed/Transition, n=6198) corresponds to raw KMeans label C3
+mc2 = df[df["KMeans Cluster"] == "C3"].reset_index(drop=True)
 
 # ── Format values ──────────────────────────────────────────────────────────
 col_labels = [
@@ -50,7 +54,7 @@ NORMAL_COL_BG        = "#FFFFFF"
 n_rows = len(rows)
 n_cols = len(col_labels)
 
-fig, ax = plt.subplots(figsize=(11, 3.2))
+fig, ax = plt.subplots(figsize=(11, 3.8))
 ax.set_xlim(0, 1)
 ax.set_ylim(0, 1)
 ax.axis("off")
@@ -61,8 +65,9 @@ col_x = [0.05]
 for w in col_widths[:-1]:
     col_x.append(col_x[-1] + w)
 
-header_h = 0.22
-row_h    = (0.78) / n_rows
+BOTTOM_MARGIN = 0.12   # space for annotations + legend
+header_h = 0.18
+row_h    = (1.0 - BOTTOM_MARGIN - header_h) / n_rows
 header_y = 1.0 - header_h
 
 # ── Draw header ────────────────────────────────────────────────────────────
@@ -99,16 +104,17 @@ ax.plot([sep_x, sep_x], [0.07, header_y + header_h - 0.02],
         color="#E67E22", linewidth=2.0, linestyle="--", zorder=5)
 
 # ── Annotations ───────────────────────────────────────────────────────────
-ax.text(0.05 + sum(col_widths[:4])/2, 0.035,
+ann_y = BOTTOM_MARGIN * 0.65
+ax.text(0.05 + sum(col_widths[:4])/2, ann_y,
         "← Metrics-based indicators (similar within MC2) →",
         ha="center", va="center", fontsize=8, color="#555555", style="italic")
-ax.text(col_x[4] + sum(col_widths[4:])/2 - 0.005, 0.035,
+ax.text(col_x[4] + sum(col_widths[4:])/2 - 0.003, ann_y,
         "← New distributional indicators →",
         ha="center", va="center", fontsize=8, color="#B7770D", fontweight="bold")
 
 # ── Title ──────────────────────────────────────────────────────────────────
 fig.suptitle(
-    "MC2 Cross-Partition: GAT-GAE Sub-groups within KMeans Cluster C2\n"
+    "MC2 Cross-Partition: GAT-GAE Sub-groups within KMeans Cluster MC2 (Dispersed / Transition, n=6,198)\n"
     "Density is similar across sub-groups; structural role heterogeneity (clust_std, betw_std) differs significantly",
     fontsize=9.5, y=1.01, color="#1A1A1A"
 )
